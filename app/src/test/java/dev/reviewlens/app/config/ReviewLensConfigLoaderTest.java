@@ -59,14 +59,27 @@ class ReviewLensConfigLoaderTest {
     }
 
     @Test
-    void unquotedPlaceholderInsideBracesGivesAHelpfulError() throws IOException {
+    void unquotedPlaceholderInsideBracesIsAccepted() throws IOException {
         Path file = write("""
                 sources:
-                  - { id: gh, type: github, auth: { token: ${TOKEN} }, repos: [a/b] }
+                  - { id: gh, type: github, auth: { type: token, token: ${TOKEN} }, repos: [a/b] }
                 """);
+        ReviewLensConfig cfg = ReviewLensConfigLoader.load(file, new MockEnvironment().withProperty("TOKEN", "secret"));
+        assertThat(cfg.sources().get(0).section("auth").string("token")).isEqualTo("secret");
+    }
+
+    @Test
+    void invalidYamlGivesAHelpfulError() throws IOException {
+        Path file = write("sources:\n  - { id: gh, type: github\n");
         assertThatThrownBy(() -> ReviewLensConfigLoader.load(file, new MockEnvironment()))
-                .hasMessageContaining("is not valid YAML")
-                .hasMessageContaining("must be quoted");
+                .hasMessageContaining("is not valid YAML");
+    }
+
+    @Test
+    void quotingLeavesQuotedValuesAndRegexesAlone() {
+        String yaml = "a: { t: ${X} }\nb: \"${Y}\"\nc: [${Z}, x]\nd: \"(?i)\\\\$\\\\{\"\ne: ${W}\n";
+        assertThat(ReviewLensConfigLoader.quoteBarePlaceholders(yaml))
+                .isEqualTo("a: { t: \"${X}\" }\nb: \"${Y}\"\nc: [\"${Z}\", x]\nd: \"(?i)\\\\$\\\\{\"\ne: \"${W}\"\n");
     }
 
     @Test

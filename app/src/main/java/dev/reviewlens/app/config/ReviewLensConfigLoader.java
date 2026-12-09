@@ -11,7 +11,6 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.error.YAMLException;
 
 import java.io.IOException;
-import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -41,8 +40,9 @@ public class ReviewLensConfigLoader {
                     + ". Copy config/reviewlens.example.yaml to " + file + " and edit it.");
         }
         Map<String, Object> root;
-        try (Reader reader = Files.newBufferedReader(file)) {
-            Object loaded = new Yaml(new SafeConstructor(new LoaderOptions())).load(reader);
+        try {
+            String text = quoteBarePlaceholders(Files.readString(file));
+            Object loaded = new Yaml(new SafeConstructor(new LoaderOptions())).load(text);
             root = loaded == null ? Map.of() : asMap(loaded, "root");
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read " + file + ": " + e.getMessage(), e);
@@ -77,6 +77,18 @@ public class ReviewLensConfigLoader {
                 plugins(resolved, "notifiers"),
                 ranking);
     }
+
+    /**
+     * Wraps an unquoted {@code ${VAR}} value in double quotes so it is valid YAML even inside a one-line
+     * {@code { ... }} map, where braces are syntax. Values already in quotes are left alone.
+     */
+    static String quoteBarePlaceholders(String yaml) {
+        return BARE_PLACEHOLDER.matcher(yaml).replaceAll("$1\"$2\"");
+    }
+
+    private static final java.util.regex.Pattern BARE_PLACEHOLDER =
+            java.util.regex.Pattern.compile("([:,]\\s+|\\[\\s*)(\\$\\{[A-Za-z0-9_.:-]*\\})(?=\\s*(?:[,}\\]#]|$))",
+                    java.util.regex.Pattern.MULTILINE);
 
     private static List<PluginConfig> plugins(Map<String, Object> root, String key) {
         Object raw = root.get(key);
