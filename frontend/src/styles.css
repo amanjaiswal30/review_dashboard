@@ -64,3 +64,5 @@ button.selected { background: #111827; color: #fff; border-color: #111827; }
 .actions.wrap { flex-wrap: wrap; margin-bottom: 8px; }
 .out-escaped { background: #7c2d12; color: #fff; }
 .findings li > div.small { flex-basis: 100%; }
+.filters select { height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; font: inherit; min-width: 180px; background: #fff; }
+section.filters { display: flex; }

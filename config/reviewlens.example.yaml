@@ -42,6 +42,7 @@ reviewers:
       concurrency: "(?i)race|thread|concurren|deadlock"
       correctness: "(?i)null|bug|incorrect|off-by-one|exception"
       performance: "(?i)performance|n\\+1|slow|allocation"
+    cost: { monthly: 300, currency: USD }   # optional: enables cost per useful finding
 
   # Any tool that reports through check-run annotations (linters, scanners, AI tools).
   - id: ai-check

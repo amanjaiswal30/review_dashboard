@@ -28,9 +28,55 @@ public class ScorecardRepository {
     static final String WINDOW = "coalesce(f.created_at, f.first_seen) > now() - make_interval(days => :days)";
 
     private final JdbcClient jdbc;
+    private final Map<String, ReviewerCost> costs;
 
-    public ScorecardRepository(JdbcClient jdbc) {
+    public ScorecardRepository(JdbcClient jdbc, dev.reviewlens.app.config.ReviewLensConfig config) {
         this.jdbc = jdbc;
+        this.costs = ReviewerCost.fromReviewers(config.reviewers());
+    }
+
+    /** Side-by-side comparison of two reviewers on the PRs where both left findings. */
+    public record Comparison(String a, String b, int days, long sharedPrs, OutcomeCounts countsA, OutcomeCounts countsB,
+                             long overlapA, long overlapB, long onlyA, long onlyB,
+                             long usefulOnlyA, long usefulOnlyB, ReviewerScore scoreA, ReviewerScore scoreB) {}
+
+    static final String NEAR = """
+            o.pr_id = x.pr_id and o.path is not distinct from x.path
+            and (o.line is null or x.line is null or abs(o.line - x.line) <= 3)""";
+
+    public Comparison compare(String a, String b, int days) {
+        String shared = "select f.pr_id from finding f where " + WINDOW
+                + " and f.reviewer_id in (:a, :b) group by f.pr_id having count(distinct f.reviewer_id) = 2";
+        Map<String, OutcomeCounts> counts = new HashMap<>();
+        jdbc.sql("select f.reviewer_id as k, " + COUNTS + " from finding f where f.reviewer_id in (:a, :b) and f.pr_id in ("
+                        + shared + ") group by f.reviewer_id")
+                .param("a", a).param("b", b).param("days", days)
+                .query((rs, n) -> counts(rs)).list()
+                .forEach(c -> counts.put(c.key(), c));
+        long[] o = jdbc.sql("""
+                        with shared as (%s),
+                        fa as (select * from finding f where f.reviewer_id = :a and f.pr_id in (select pr_id from shared)),
+                        fb as (select * from finding f where f.reviewer_id = :b and f.pr_id in (select pr_id from shared))
+                        select (select count(*) from shared) as shared_prs,
+                               (select count(*) from fa x where exists (select 1 from fb o where %s)) as overlap_a,
+                               (select count(*) from fb x where exists (select 1 from fa o where %s)) as overlap_b,
+                               (select count(*) from fa x where not exists (select 1 from fb o where %s)) as only_a,
+                               (select count(*) from fb x where not exists (select 1 from fa o where %s)) as only_b,
+                               (select count(*) from fa x where x.outcome in ('FIXED', 'ESCAPED')
+                                  and not exists (select 1 from fb o where %s)) as useful_only_a,
+                               (select count(*) from fb x where x.outcome in ('FIXED', 'ESCAPED')
+                                  and not exists (select 1 from fa o where %s)) as useful_only_b
+                        """.formatted(shared, NEAR, NEAR, NEAR, NEAR, NEAR, NEAR))
+                .param("a", a).param("b", b).param("days", days)
+                .query((rs, n) -> new long[] {rs.getLong("shared_prs"), rs.getLong("overlap_a"), rs.getLong("overlap_b"),
+                        rs.getLong("only_a"), rs.getLong("only_b"), rs.getLong("useful_only_a"), rs.getLong("useful_only_b")})
+                .single();
+        OutcomeCounts ca = counts.getOrDefault(a, OutcomeCounts.of(a, 0, 0, 0, 0, 0, 0));
+        OutcomeCounts cb = counts.getOrDefault(b, OutcomeCounts.of(b, 0, 0, 0, 0, 0, 0));
+        Map<String, ReviewerScore> scores = new HashMap<>();
+        scorecard(days).forEach(s -> scores.put(s.reviewerId(), s));
+        return new Comparison(a, b, days, o[0], ca, cb, o[1], o[2], o[3], o[4], o[5], o[6],
+                scores.get(a), scores.get(b));
     }
 
     public record ExampleFinding(long id, String reviewerId, String outcome, String severity, String category,
@@ -54,7 +100,7 @@ public class ScorecardRepository {
                 .query((rs, n) -> {
                     OutcomeCounts c = counts(rs);
                     long[] size = sizes.getOrDefault(c.key(), new long[] {0, 0});
-                    return ReviewerScore.of(c.key(), c, size[0], size[1]);
+                    return ReviewerScore.of(c.key(), c, size[0], size[1], costs.get(c.key()), days);
                 })
                 .list();
     }

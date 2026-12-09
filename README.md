@@ -104,6 +104,24 @@ original PR and the fix. A large file touched by both a finding and an unrelated
 false escape, so each entry links to both PRs for a quick check. Fix detection relies on titles and
 labels, so repos that don't label fixes will show fewer escapes.
 
+## Comparing reviewers and cost
+
+The **Compare** page puts two AI reviewers side by side, counting only PRs where **both** left
+findings, so neither gets credit for code the other never saw. It shows fix, noise and ignore rates,
+escapes, overlap (same PR and file within 3 lines), findings only one reviewer caught, and of those,
+how many were useful (fixed or escaped): the clearest signal of unique value.
+
+Add an optional cost to any reviewer to get **cost per useful finding** on the scorecard:
+
+```yaml
+reviewers:
+  - id: my-ai-bot
+    type: comment-pattern
+    cost: { monthly: 300, currency: USD }
+```
+
+Cost is pro-rated to the window (30-day month); useful = fixed + escaped.
+
 ## Plugging in an AI reviewer
 
 Most AI review tools either post inline review comments or publish check-run annotations.
@@ -174,7 +192,7 @@ Weights live under `ranking:` in the config.
 
 ## Roadmap
 
-Side-by-side reviewer comparison with cost per useful finding, Slack and Teams notifiers, merge
+Slack and Teams notifiers, merge
 gates via check runs, review analytics trends, webhook mode, GitLab/Bitbucket/Azure DevOps sources,
 and replay evaluation of AI reviewers against past bugs.
 

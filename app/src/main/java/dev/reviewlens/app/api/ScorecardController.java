@@ -30,6 +30,16 @@ public class ScorecardController {
         return scorecards.scorecard(clampDays(days));
     }
 
+    /** Two reviewers side by side on the PRs where both left findings. */
+    @GetMapping("/compare")
+    public ScorecardRepository.Comparison compare(@RequestParam String a, @RequestParam String b,
+                                                  @RequestParam(defaultValue = "30") int days) {
+        if (a.equals(b)) {
+            throw new IllegalArgumentException("pick two different reviewers");
+        }
+        return scorecards.compare(a, b, clampDays(days));
+    }
+
     @GetMapping("/{id}/breakdown")
     public List<OutcomeCounts> breakdown(@PathVariable String id,
                                          @RequestParam(defaultValue = "severity") String by,

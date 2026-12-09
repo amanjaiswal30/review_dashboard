@@ -22,7 +22,15 @@ export interface OutcomeCounts {
   escapeRate: number | null;
   lowSample: boolean;
 }
-export interface ReviewerScore { reviewerId: string; counts: OutcomeCounts; prs: number; changedLines: number; findingsPer100Lines: number | null; }
+export interface ReviewerScore {
+  reviewerId: string; counts: OutcomeCounts; prs: number; changedLines: number; findingsPer100Lines: number | null;
+  costInWindow: number | null; currency: string | null; costPerUsefulFinding: number | null;
+}
+export interface Comparison {
+  a: string; b: string; days: number; sharedPrs: number; countsA: OutcomeCounts; countsB: OutcomeCounts;
+  overlapA: number; overlapB: number; onlyA: number; onlyB: number; usefulOnlyA: number; usefulOnlyB: number;
+  scoreA: ReviewerScore | null; scoreB: ReviewerScore | null;
+}
 export interface EscapeRow {
   findingId: number; reviewerId: string; severity: string; category: string; summary: string; findingUrl: string;
   path: string | null; line: number | null; outcomeBefore: string | null;
@@ -81,6 +89,8 @@ export const api = {
   recheck: () => post<CheckResult[]>("/api/plugins/check"),
   syncStatus: () => get<SourceStatus[]>("/api/sync/status"),
   syncNow: () => post<{ status: string }>("/api/sync"),
+  compare: (a: string, b: string, days: number) =>
+    get<Comparison>(`/api/reviewers/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}&days=${days}`),
   escapes: (days: number) => get<EscapeRow[]>(`/api/escapes?days=${days}`),
   runEscapes: () => post<{ status: string }>("/api/escapes/run"),
   scorecard: (days: number) => get<ReviewerScore[]>(`/api/reviewers?days=${days}`),
@@ -114,3 +124,7 @@ export const OUTCOME_HELP: Record<Outcome, string> = {
   ABANDONED: "PR closed without merging (not counted)",
   ESCAPED: "Ignored or dismissed, then a later bug fix changed that code: the reviewer was probably right",
 };
+
+export function money(v: number | null | undefined, currency: string | null | undefined): string {
+  return v == null ? "–" : `${currency ?? ""} ${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`.trim();
+}

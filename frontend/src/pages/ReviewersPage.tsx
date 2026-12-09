@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, OUTCOME_HELP, Outcome, pct } from "../api";
+import { api, money, OUTCOME_HELP, Outcome, pct } from "../api";
 
 const WINDOWS = [7, 30, 90];
 
@@ -32,7 +32,7 @@ export default function ReviewersPage() {
             <thead>
               <tr>
                 <th>Reviewer</th><th>Findings</th><th>Fix rate</th><th>Noise rate</th><th>Ignore rate</th>
-                <th>Escape rate</th><th>Acknowledged</th><th>Still open</th><th>Per 100 changed lines</th><th>PRs</th>
+                <th>Escape rate</th><th>Acknowledged</th><th>Still open</th><th>Per 100 changed lines</th><th>PRs</th><th>Cost per useful finding</th>
               </tr>
             </thead>
             <tbody>
@@ -51,10 +51,13 @@ export default function ReviewersPage() {
                     <td>{c.open}</td>
                     <td>{s.findingsPer100Lines ?? "–"}</td>
                     <td>{s.prs}</td>
+                    <td>{s.costPerUsefulFinding != null ? money(s.costPerUsefulFinding, s.currency)
+                      : s.costInWindow != null ? <span className="muted small">no useful findings yet</span>
+                      : <span className="muted small">set cost in config</span>}</td>
                   </tr>
                 );
               })}
-              {scores.data?.length === 0 && <tr><td colSpan={10} className="muted">No findings in this window yet.</td></tr>}
+              {scores.data?.length === 0 && <tr><td colSpan={11} className="muted">No findings in this window yet.</td></tr>}
             </tbody>
           </table>
         </div>
