@@ -41,7 +41,7 @@ public class ReadinessService {
         registry.reviewers().forEach(p -> all.put("ReviewerAdapter:" + p.id(), p));
         registry.notifiers().forEach(p -> all.put("Notifier:" + p.id(), p));
         registry.gates().forEach(p -> all.put("Gate:" + p.id(), p));
-        registry.replayers().forEach(p -> all.put("Replay:" + p.id(), p));
+        registry.replayers().forEach(p -> all.put("ReplayableReviewer:" + p.id(), p));
         StringBuilder report = new StringBuilder("Readiness report:");
         for (PluginRegistry.PluginInfo info : registry.configured()) {
             Plugin plugin = all.get(info.port() + ":" + info.id());
