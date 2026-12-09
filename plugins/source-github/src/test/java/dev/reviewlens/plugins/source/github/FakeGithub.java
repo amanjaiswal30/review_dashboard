@@ -1,0 +1,76 @@
+package dev.reviewlens.plugins.source.github;
+
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/** A tiny in-process GitHub GraphQL stand-in that answers from recorded JSON fixtures. */
+final class FakeGithub implements AutoCloseable {
+
+    final List<String> requests = new CopyOnWriteArrayList<>();
+    final List<String> authHeaders = new CopyOnWriteArrayList<>();
+    private final HttpServer server;
+    volatile int forcedStatus = 0;
+
+    FakeGithub() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/graphql", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            requests.add(body);
+            authHeaders.add(exchange.getRequestHeaders().getFirst("Authorization"));
+            int status = forcedStatus == 0 ? 200 : forcedStatus;
+            byte[] out = status == 200 ? fixtureFor(body).getBytes(StandardCharsets.UTF_8) : new byte[0];
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status, out.length == 0 ? -1 : out.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(out);
+            }
+        });
+        server.start();
+    }
+
+    URI endpoint() {
+        return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/api/graphql");
+    }
+
+    private static String fixtureFor(String requestBody) {
+        // Order matters: the detail query also contains "__typename".
+        if (requestBody.contains("nodes(ids:")) {
+            return fixture("detail.json");
+        }
+        if (requestBody.contains("commitType")) {
+            return fixture("probe.json");
+        }
+        if (requestBody.contains("nameWithOwner")) {
+            return fixture("repo.json");
+        }
+        if (requestBody.contains("pullRequests(first: 50")) {
+            return fixture("list.json");
+        }
+        return "{\"errors\":[{\"message\":\"unexpected query\"}]}";
+    }
+
+    static String fixture(String name) {
+        try (InputStream in = FakeGithub.class.getResourceAsStream("/github/" + name)) {
+            if (in == null) {
+                throw new IllegalStateException("missing fixture " + name);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public void close() {
+        server.stop(0);
+    }
+}

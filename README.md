@@ -1,1 +1,134 @@
-# review_dashboard
+# Review Dashboard
+
+A plug-and-play code review dashboard. Point it at any GitHub (github.com, Enterprise Cloud or
+Enterprise Server), plug in whichever AI code review tools you use, and get one ranked review queue
+plus a scorecard of what each AI reviewer actually finds.
+
+Nothing in the core knows about a specific vendor. Code hosts, AI reviewers and notifiers are
+**plugins**, selected by a `type:` key in one config file.
+
+```
+            config/reviewlens.yaml
+                     │
+   ┌─────────────────┼──────────────────────┐
+   ▼                 ▼                      ▼
+SourceConnector   ReviewerAdapter        Notifier          ← ports (core module, no vendor code)
+ github            comment-pattern        log
+ (gitlab…)         check-annotations      (slack…)
+                   (custom…)
+   │                 │
+   └──► sync engine ─┴──► Postgres ──► REST API ──► React UI
+```
+
+## Quick start
+
+Prerequisites: JDK 21, Docker (for Postgres), Node 20+ (only to rebuild the UI).
+
+```bash
+# 1. Database
+docker compose -f infra/docker-compose.yml up -d
+
+# 2. Config and secrets
+cp config/reviewlens.example.yaml config/reviewlens.yaml   # edit repos, bot logins, check names
+cp .env.example .env                                       # set SOURCE_TOKEN
+
+# 3. UI (optional; the API works without it)
+cd frontend && npm install && npm run build && cd ..
+
+# 4. Run
+./gradlew :app:bootRun
+```
+
+Open http://localhost:8080. The **Plugins** page (and the start-up log) shows a readiness report:
+whether each code host is reachable with your token, and what each AI reviewer is matching.
+API docs: http://localhost:8080/swagger-ui.html
+
+### Token
+
+Create a fine-grained token (or a classic token with `repo` read scope) with read access to
+**Pull requests, Contents, Checks and Metadata** on the repos you list. Put it in `.env` as
+`SOURCE_TOKEN`; never commit it.
+
+| Host | `graphqlUrl` |
+| --- | --- |
+| github.com / Enterprise Cloud | `https://api.github.com/graphql` |
+| Enterprise Cloud with data residency (GHE.com) | `https://api.<subdomain>.ghe.com/graphql` |
+| Enterprise Server | `https://<host>/api/graphql` |
+
+## Plugging in an AI reviewer
+
+Most AI review tools either post inline review comments or publish check-run annotations.
+Both are handled by config alone:
+
+```yaml
+reviewers:
+  - id: my-ai-bot                 # any name; shown in the UI
+    type: comment-pattern         # bots that post review comments
+    match: { authors: ["<bot-login>"] }
+    severity:                     # first matching rule wins, else UNKNOWN
+      CRITICAL: "(?i)\\bcritical\\b"
+      HIGH: "(?i)\\b(high|major)\\b"
+      LOW: "(?i)\\b(nit|minor)\\b"
+    category:
+      security: "(?i)injection|xss|secret"
+
+  - id: my-ai-check
+    type: check-annotations       # tools that report via check runs
+    match: { checkNames: ["<check-name>"] }
+```
+
+Tuning tip: collect 10–20 real comments from the bot, restart, and look at the **Unknown severity**
+column on the overview page. Adjust regexes until it is under about 10%.
+
+## Writing a new plugin
+
+1. Create a module under `plugins/` that depends only on `:core`.
+2. Implement the port (`SourceConnector`, `ReviewerAdapter` or `Notifier`) and a `PluginFactory`
+   whose `type()` is the YAML name.
+3. Register the factory in `src/main/resources/META-INF/services/dev.reviewlens.core.port.PluginFactory`.
+4. Test it by extending the contract kit, e.g. `class MyReviewerTest extends ReviewerAdapterContract`
+   (from `testFixtures(project(":core"))`).
+5. Either add it to `app/build.gradle.kts` as `runtimeOnly`, or build its JAR and drop it into
+   `plugins-runtime/`, then start the app with
+   `java -Dloader.path=plugins-runtime -jar app/build/libs/review-dashboard.jar`.
+
+A reviewer adapter is a pure function from a PR snapshot to findings, so it needs no network code:
+the source plugin has already fetched every comment and annotation.
+
+## Project layout
+
+| Module | What it is |
+| --- | --- |
+| `core` | Normalised model, ports, `PluginConfig`, contract test kit (`testFixtures`) |
+| `plugins/source-github` | Any GitHub. Two-phase sync: a cheap list query finds changed PRs, then details are fetched only for those |
+| `plugins/reviewer-comment-pattern` | Any AI bot that posts review comments |
+| `plugins/reviewer-check-annotations` | Any tool that reports through check-run annotations |
+| `plugins/notifier-log` | Logs notifications; template for Slack/Teams/email |
+| `app` | Spring Boot: config loader, plugin registry, readiness report, sync engine, Postgres store, REST API |
+| `frontend` | React + Vite UI: review queue, PR detail, plugins page |
+
+## How the queue is ranked
+
+`priority = hours waiting × risk weight`, where the weight starts at 1 and adds
+`weightCritical` per open critical finding, `weightHigh` per open high finding, `weightLargeDiff` for
+diffs over `largeDiffLines`, and `weightCiFailing` when CI fails. Every factor is shown next to the PR.
+Weights live under `ranking:` in the config.
+
+## Known limits (MVP)
+
+- Per PR, the GitHub plugin reads the first 50 review threads, 50 reviews and the annotations of
+  the latest commit (5 check suites × 10 runs × 20 annotations).
+- Polling only (default every 60 s). Webhooks are on the roadmap.
+- Bots that post as normal users (not GitHub Apps) count as human reviewers unless listed under
+  `botLogins:` on the source.
+- No authentication on the UI/API yet: run it on a private network.
+
+## Roadmap
+
+Outcome tracking per AI reviewer (fixed / dismissed / ignored), Slack and Teams notifiers, merge
+gates via check runs, review analytics trends, webhook mode, GitLab/Bitbucket/Azure DevOps sources,
+and replay evaluation of AI reviewers against past bugs.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).

@@ -1,0 +1,68 @@
+# ReviewLens configuration: the only file a new user edits.
+# Copy to config/reviewlens.yaml (git-ignored) and adjust.
+# ${NAME} is replaced from environment variables (or .env); ${NAME:default} sets a fallback.
+
+sync:
+  interval: 60s          # how often every source is polled
+  backfillDays: 90       # how far back the first sync goes
+
+# ---------------------------------------------------------------- code hosts
+# type: github works for github.com, GitHub Enterprise Cloud (incl. GHE.com data residency)
+# and GitHub Enterprise Server; only the URLs and token change.
+sources:
+  - id: my-github
+    type: github
+    graphqlUrl: https://api.github.com/graphql
+    #   GitHub Enterprise Server:  https://<host>/api/graphql
+    #   GHE.com data residency:    https://api.<subdomain>.ghe.com/graphql
+    auth:
+      type: token
+      token: ${SOURCE_TOKEN}
+    repos:
+      - owner/repo-one
+      - owner/repo-two
+    pageSize: 25
+
+# ------------------------------------------------------------- AI reviewers
+# Add one entry per AI review tool. Nothing else needs to change.
+reviewers:
+  # Any bot that posts inline review comments.
+  - id: ai-bot
+    type: comment-pattern
+    match:
+      authors: ["<bot-login>"]          # e.g. the bot's GitHub login, often ending in [bot]
+    ignoreIf: "(?i)^(walkthrough|summary)"   # optional: comments that are not findings
+    severity:                            # first matching rule wins, otherwise UNKNOWN
+      CRITICAL: "(?i)\\bcritical\\b"
+      HIGH: "(?i)\\b(high|major)\\b"
+      MEDIUM: "(?i)\\b(medium|moderate)\\b"
+      LOW: "(?i)\\b(low|minor|nit|nitpick)\\b"
+    category:                            # optional; first match wins, otherwise "other"
+      security: "(?i)security|injection|xss|secret|credential"
+      concurrency: "(?i)race|thread|concurren|deadlock"
+      correctness: "(?i)null|bug|incorrect|off-by-one|exception"
+      performance: "(?i)performance|n\\+1|slow|allocation"
+
+  # Any tool that reports through check-run annotations (linters, scanners, AI tools).
+  - id: ai-check
+    type: check-annotations
+    match:
+      checkNames: ["<check-name>"]
+    severityFromLevel:
+      FAILURE: HIGH
+      WARNING: MEDIUM
+      NOTICE: LOW
+
+# ---------------------------------------------------------------- notifiers
+notifiers:
+  - id: console
+    type: log
+
+# ------------------------------------------------------------------ ranking
+# priority = hours waiting x risk weight
+ranking:
+  weightCritical: 3
+  weightHigh: 2
+  largeDiffLines: 400
+  weightLargeDiff: 1
+  weightCiFailing: 1

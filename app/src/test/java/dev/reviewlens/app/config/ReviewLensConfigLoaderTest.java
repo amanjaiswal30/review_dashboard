@@ -1,0 +1,83 @@
+package dev.reviewlens.app.config;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.env.MockEnvironment;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class ReviewLensConfigLoaderTest {
+
+    @TempDir
+    Path dir;
+
+    private Path write(String yaml) throws IOException {
+        Path file = dir.resolve("reviewlens.yaml");
+        Files.writeString(file, yaml);
+        return file;
+    }
+
+    @Test
+    void loadsTheExampleFileShippedWithTheRepo() {
+        Path example = Path.of("..", "config", "reviewlens.example.yaml");
+        ReviewLensConfig cfg = ReviewLensConfigLoader.load(example, new MockEnvironment().withProperty("SOURCE_TOKEN", "t"));
+        assertThat(cfg.sources()).hasSize(1);
+        assertThat(cfg.reviewers()).extracting(r -> r.type()).containsExactly("comment-pattern", "check-annotations");
+        assertThat(cfg.sources().get(0).section("auth").string("token")).isEqualTo("t");
+    }
+
+    @Test
+    void resolvesPlaceholdersAndKeepsListsAndOrder() throws IOException {
+        Path file = write("""
+                sync: { interval: 2m, backfillDays: 30 }
+                sources:
+                  - id: gh
+                    type: github
+                    auth: { type: token, token: ${TOKEN} }
+                    repos: [a/b, c/d]
+                reviewers:
+                  - id: bot
+                    type: comment-pattern
+                    match: { authors: [x] }
+                    severity: { CRITICAL: crit, HIGH: high, LOW: low }
+                ranking: { weightHigh: 5 }
+                """);
+        ReviewLensConfig cfg = ReviewLensConfigLoader.load(file, new MockEnvironment().withProperty("TOKEN", "secret"));
+        assertThat(cfg.syncInterval()).isEqualTo(Duration.ofMinutes(2));
+        assertThat(cfg.backfillDays()).isEqualTo(30);
+        assertThat(cfg.sources().get(0).stringList("repos")).containsExactly("a/b", "c/d");
+        assertThat(cfg.sources().get(0).section("auth").string("token")).isEqualTo("secret");
+        assertThat(cfg.reviewers().get(0).stringMap("severity").keySet()).containsExactly("CRITICAL", "HIGH", "LOW");
+        assertThat(cfg.ranking().weightHigh()).isEqualTo(5.0);
+        assertThat(cfg.ranking().weightCritical()).isEqualTo(3.0);
+    }
+
+    @Test
+    void unresolvedPlaceholderIsLeftForThePluginToReport() throws IOException {
+        Path file = write("""
+                sources:
+                  - { id: gh, type: github, auth: { token: "${MISSING}" }, repos: [a/b] }
+                """);
+        ReviewLensConfig cfg = ReviewLensConfigLoader.load(file, new MockEnvironment());
+        assertThat(cfg.sources().get(0).section("auth").string("token")).isEqualTo("${MISSING}");
+    }
+
+    @Test
+    void rejectsDuplicateIdsMissingSourcesAndMissingFile() throws IOException {
+        assertThatThrownBy(() -> ReviewLensConfigLoader.load(write("""
+                sources:
+                  - { id: a, type: github }
+                  - { id: a, type: github }
+                """), new MockEnvironment())).hasMessageContaining("duplicate id 'a'");
+        assertThatThrownBy(() -> ReviewLensConfigLoader.load(write("reviewers: []\n"), new MockEnvironment()))
+                .hasMessageContaining("at least one entry under 'sources'");
+        assertThatThrownBy(() -> ReviewLensConfigLoader.load(dir.resolve("nope.yaml"), new MockEnvironment()))
+                .hasMessageContaining("Config file not found");
+    }
+}

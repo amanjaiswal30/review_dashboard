@@ -1,0 +1,69 @@
+package dev.reviewlens.plugins.source.github;
+
+/**
+ * GraphQL documents used by the connector. Sync is two-phase to keep API cost low:
+ * a cheap LIST query finds PRs updated since the cursor, then DETAIL fetches only those.
+ * Optional parts (CI rollup, check annotations) are included only when the server supports them,
+ * because older GitHub Enterprise Server versions lack some fields.
+ */
+final class GithubQueries {
+
+    private GithubQueries() {}
+
+    /** Introspection probe: who am I, rate limit, and which optional fields exist. */
+    static final String PROBE = """
+            query {
+              viewer { login }
+              rateLimit { limit remaining resetAt }
+              commitType: __type(name: "Commit") { fields { name } }
+            }
+            """;
+
+    static final String LIST = """
+            query($owner: String!, $name: String!, $cursor: String) {
+              rateLimit { limit remaining resetAt }
+              repository(owner: $owner, name: $name) {
+                pullRequests(first: 50, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { id updatedAt }
+                }
+              }
+            }
+            """;
+
+    static String detail(boolean withCiRollup, boolean withAnnotations) {
+        String ci = withCiRollup ? "statusCheckRollup { state }" : "";
+        String annotations = withAnnotations ? """
+                checkSuites(first: 5) { nodes { checkRuns(first: 10) { nodes { name
+                  annotations(first: 20) { nodes { path annotationLevel title message location { start { line } } } }
+                } } } }
+                """ : "";
+        String commitBlock = (ci + annotations).isBlank() ? "" :
+                "commits(last: 1) { nodes { commit { " + ci + " " + annotations + " } } }";
+        return """
+                query($ids: [ID!]!) {
+                  rateLimit { limit remaining resetAt }
+                  nodes(ids: $ids) {
+                    ... on PullRequest {
+                      id number title url isDraft state createdAt updatedAt mergedAt closedAt
+                      additions deletions changedFiles
+                      author { login __typename }
+                      timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1) {
+                        nodes { ... on ReadyForReviewEvent { createdAt } }
+                      }
+                      reviewRequests(first: 20) {
+                        nodes { requestedReviewer { __typename ... on User { login } ... on Bot { login } } }
+                      }
+                      reviews(first: 50) { nodes { author { login __typename } state submittedAt } }
+                      reviewThreads(first: 50) {
+                        nodes { id isResolved path line
+                          comments(first: 1) { nodes { id body url createdAt author { login __typename } } }
+                        }
+                      }
+                      %s
+                    }
+                  }
+                }
+                """.formatted(commitBlock);
+    }
+}

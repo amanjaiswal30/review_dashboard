@@ -1,0 +1,145 @@
+package dev.reviewlens.app.config;
+
+import dev.reviewlens.core.config.PluginConfig;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Loads the plug-and-play config file. Read with SnakeYAML directly (not Spring binding) so plugin
+ * blocks keep their exact shape: lists stay lists and map order is preserved.
+ * {@code ${NAME}} placeholders are resolved from the Spring environment (env vars, .env, -D flags).
+ */
+@Configuration
+public class ReviewLensConfigLoader {
+
+    @Bean
+    ReviewLensConfig reviewLensConfig(@Value("${reviewlens.config}") String location, Environment env) {
+        return load(Path.of(location), env);
+    }
+
+    public static ReviewLensConfig load(Path file, Environment env) {
+        if (!Files.isRegularFile(file)) {
+            throw new IllegalStateException("Config file not found: " + file.toAbsolutePath()
+                    + ". Copy config/reviewlens.example.yaml to " + file + " and edit it.");
+        }
+        Map<String, Object> root;
+        try (Reader reader = Files.newBufferedReader(file)) {
+            Object loaded = new Yaml(new SafeConstructor(new LoaderOptions())).load(reader);
+            root = loaded == null ? Map.of() : asMap(loaded, "root");
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read " + file + ": " + e.getMessage(), e);
+        }
+        @SuppressWarnings("unchecked")
+        Map<String, Object> resolved = (Map<String, Object>) resolve(root, env);
+
+        Map<String, Object> sync = section(resolved, "sync");
+        PluginConfig syncCfg = new PluginConfig(withIdentity(sync, "sync"));
+        PluginConfig rankCfg = new PluginConfig(withIdentity(section(resolved, "ranking"), "ranking"));
+        RankingWeights defaults = RankingWeights.defaults();
+        RankingWeights ranking = new RankingWeights(
+                number(rankCfg, "weightCritical", defaults.weightCritical()),
+                number(rankCfg, "weightHigh", defaults.weightHigh()),
+                rankCfg.integer("largeDiffLines", defaults.largeDiffLines()),
+                number(rankCfg, "weightLargeDiff", defaults.weightLargeDiff()),
+                number(rankCfg, "weightCiFailing", defaults.weightCiFailing()));
+
+        List<PluginConfig> sources = plugins(resolved, "sources");
+        if (sources.isEmpty()) {
+            throw new IllegalStateException(file + ": at least one entry under 'sources' is required");
+        }
+        return new ReviewLensConfig(
+                file,
+                syncCfg.duration("interval", Duration.ofSeconds(60)),
+                syncCfg.integer("backfillDays", 90),
+                sources,
+                plugins(resolved, "reviewers"),
+                plugins(resolved, "notifiers"),
+                ranking);
+    }
+
+    private static List<PluginConfig> plugins(Map<String, Object> root, String key) {
+        Object raw = root.get(key);
+        if (raw == null) {
+            return List.of();
+        }
+        if (!(raw instanceof List<?> list)) {
+            throw new IllegalStateException("'" + key + "' must be a list of plugin blocks");
+        }
+        List<PluginConfig> out = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        for (Object item : list) {
+            PluginConfig pc = new PluginConfig(asMap(item, key + " entry"));
+            if (!ids.add(pc.id())) {
+                throw new IllegalStateException("duplicate id '" + pc.id() + "' under '" + key + "'");
+            }
+            out.add(pc);
+        }
+        return List.copyOf(out);
+    }
+
+    /** Recursively resolves ${...} placeholders in every string value. Unresolvable ones are left as-is. */
+    static Object resolve(Object value, Environment env) {
+        if (value instanceof String s) {
+            return s.contains("${") ? env.resolvePlaceholders(s) : s;
+        }
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            map.forEach((k, v) -> out.put(String.valueOf(k), resolve(v, env)));
+            return out;
+        }
+        if (value instanceof List<?> list) {
+            List<Object> out = new ArrayList<>(list.size());
+            list.forEach(v -> out.add(resolve(v, env)));
+            return out;
+        }
+        return value;
+    }
+
+    private static Map<String, Object> section(Map<String, Object> root, String key) {
+        Object v = root.get(key);
+        return v == null ? Map.of() : asMap(v, key);
+    }
+
+    private static Map<String, Object> withIdentity(Map<String, Object> m, String name) {
+        Map<String, Object> out = new LinkedHashMap<>(m);
+        out.put("id", name);
+        out.put("type", "core");
+        return out;
+    }
+
+    private static double number(PluginConfig cfg, String key, double defaultValue) {
+        if (!cfg.has(key)) {
+            return defaultValue;
+        }
+        try {
+            return Double.parseDouble(cfg.string(key));
+        } catch (NumberFormatException e) {
+            throw cfg.error("'" + key + "' must be a number");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asMap(Object o, String what) {
+        if (!(o instanceof Map<?, ?>)) {
+            throw new IllegalStateException(what + " must be a map, got: " + o);
+        }
+        return (Map<String, Object>) o;
+    }
+}
