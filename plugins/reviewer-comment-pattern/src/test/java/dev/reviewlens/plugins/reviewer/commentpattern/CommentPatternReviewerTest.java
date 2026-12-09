@@ -119,8 +119,9 @@ class CommentPatternReviewerTest extends ReviewerAdapterContract {
 
     @Test
     void isDiscoverableThroughServiceLoader() {
-        assertThat(ServiceLoader.load(dev.reviewlens.core.port.PluginFactory.class).stream()
-                .map(p -> p.get().type()))
-                .contains("comment-pattern");
+        @SuppressWarnings("rawtypes")
+        ServiceLoader<dev.reviewlens.core.port.PluginFactory> loader =
+                ServiceLoader.load(dev.reviewlens.core.port.PluginFactory.class);
+        assertThat(loader.stream().map(p -> p.get().type())).contains("comment-pattern");
     }
 }

@@ -54,7 +54,7 @@ public final class GithubSourceFactory implements PluginFactory<SourceConnector>
         if (!"token".equals(authType)) {
             throw config.error("auth.type '" + authType + "' is not supported yet; use 'token'");
         }
-        String token = auth.has("token") ? auth.string("token") : "";
+        String token = auth.string("token", "");
         if (token.isBlank() || token.startsWith("${")) {
             throw config.error("auth.token is empty: set the environment variable it refers to (e.g. SOURCE_TOKEN)");
         }
