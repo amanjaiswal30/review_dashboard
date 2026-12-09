@@ -19,6 +19,7 @@ import java.util.List;
  *   auth: { type: token, token: "${SOURCE_TOKEN}" }   # quotes needed inside { }
  *   repos: [owner/repo-a, owner/repo-b]
  *   botLogins: [some-service-user]                  # optional: users to treat as bots
+ *   restUrl: https://HOST/api/v3                    # optional; derived from graphqlUrl
  *   timeout: 30s                                    # optional
  *   maxRateLimitWait: 5m                            # optional
  * </pre>
@@ -26,6 +27,18 @@ import java.util.List;
 public final class GithubSourceFactory implements PluginFactory<SourceConnector> {
 
     static final String DEFAULT_GRAPHQL_URL = "https://api.github.com/graphql";
+
+    /**
+     * REST base from the GraphQL URL: https://api.github.com/graphql → https://api.github.com,
+     * https://HOST/api/graphql → https://HOST/api/v3, https://api.SUB.ghe.com/graphql → https://api.SUB.ghe.com.
+     */
+    static String deriveRestBase(String graphqlUrl) {
+        String base = graphqlUrl.replaceAll("/+$", "");
+        if (base.endsWith("/graphql")) {
+            base = base.substring(0, base.length() - "/graphql".length());
+        }
+        return base.endsWith("/api") ? base + "/v3" : base;
+    }
 
     @Override
     public String type() {
@@ -66,7 +79,8 @@ public final class GithubSourceFactory implements PluginFactory<SourceConnector>
             }
         }
 
-        GithubClient client = new GithubClient(endpoint, token,
+        String restBase = config.string("restUrl", deriveRestBase(endpoint.toString()));
+        GithubClient client = new GithubClient(endpoint, restBase, token,
                 config.duration("timeout", Duration.ofSeconds(30)),
                 config.duration("maxRateLimitWait", Duration.ofMinutes(5)));
         GithubMapper mapper = new GithubMapper(new HashSet<>(config.stringList("botLogins")));

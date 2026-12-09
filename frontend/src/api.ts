@@ -13,15 +13,23 @@ export interface FindingView {
   outcome: Outcome;
 }
 
-export type Outcome = "OPEN" | "FIXED" | "DISMISSED" | "ACKNOWLEDGED" | "IGNORED" | "ABANDONED";
+export type Outcome = "OPEN" | "FIXED" | "DISMISSED" | "ACKNOWLEDGED" | "IGNORED" | "ABANDONED" | "ESCAPED";
 
 export interface OutcomeCounts {
   key: string; total: number; open: number; fixed: number; dismissed: number; acknowledged: number;
-  ignored: number; abandoned: number; closed: number;
+  ignored: number; abandoned: number; escaped: number; closed: number;
   fixRate: number | null; noiseRate: number | null; ignoreRate: number | null; acknowledgedRate: number | null;
+  escapeRate: number | null;
   lowSample: boolean;
 }
 export interface ReviewerScore { reviewerId: string; counts: OutcomeCounts; prs: number; changedLines: number; findingsPer100Lines: number | null; }
+export interface EscapeRow {
+  findingId: number; reviewerId: string; severity: string; category: string; summary: string; findingUrl: string;
+  path: string | null; line: number | null; outcomeBefore: string | null;
+  introducingPrId: number; introducingNumber: number; introducingTitle: string; repo: string;
+  fixNumber: number; fixTitle: string; fixUrl: string; fixReason: string; fixMergedAt: string | null;
+}
+
 export interface ExampleFinding {
   id: number; reviewerId: string; outcome: Outcome; severity: string; category: string; summary: string;
   path: string | null; line: number | null; url: string; outcomeAt: string | null;
@@ -73,6 +81,8 @@ export const api = {
   recheck: () => post<CheckResult[]>("/api/plugins/check"),
   syncStatus: () => get<SourceStatus[]>("/api/sync/status"),
   syncNow: () => post<{ status: string }>("/api/sync"),
+  escapes: (days: number) => get<EscapeRow[]>(`/api/escapes?days=${days}`),
+  runEscapes: () => post<{ status: string }>("/api/escapes/run"),
   scorecard: (days: number) => get<ReviewerScore[]>(`/api/reviewers?days=${days}`),
   breakdown: (id: string, by: "severity" | "category", days: number) =>
     get<OutcomeCounts[]>(`/api/reviewers/${encodeURIComponent(id)}/breakdown?by=${by}&days=${days}`),
@@ -102,4 +112,5 @@ export const OUTCOME_HELP: Record<Outcome, string> = {
   ACKNOWLEDGED: "Resolved without a code change",
   IGNORED: "PR merged with the finding untouched",
   ABANDONED: "PR closed without merging (not counted)",
+  ESCAPED: "Ignored or dismissed, then a later bug fix changed that code: the reviewer was probably right",
 };

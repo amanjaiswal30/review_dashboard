@@ -12,5 +12,7 @@ public enum Capability {
     /** The source can return changed lines between two commits (used by outcome tracking). */
     COMMIT_DIFFS,
     /** The source can receive push events instead of being polled. */
-    WEBHOOKS
+    WEBHOOKS,
+    /** The source can trace merged bug-fix PRs back to the PRs that introduced the changed lines. */
+    FIX_HISTORY
 }

@@ -17,7 +17,7 @@ import java.util.Set;
 @RequestMapping("/api/reviewers")
 public class ScorecardController {
 
-    private static final Set<String> OUTCOMES = Set.of("OPEN", "FIXED", "DISMISSED", "ACKNOWLEDGED", "IGNORED", "ABANDONED");
+    private static final Set<String> OUTCOMES = Set.of("OPEN", "FIXED", "DISMISSED", "ACKNOWLEDGED", "IGNORED", "ABANDONED", "ESCAPED");
 
     private final ScorecardRepository scorecards;
 

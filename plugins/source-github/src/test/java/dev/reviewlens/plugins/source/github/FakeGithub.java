@@ -34,6 +34,18 @@ final class FakeGithub implements AutoCloseable {
                 os.write(out);
             }
         });
+        server.createContext("/api/v3/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            requests.add("REST " + path);
+            authHeaders.add(exchange.getRequestHeaders().getFirst("Authorization"));
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("/pulls/(\\d+)/files$").matcher(path);
+            byte[] out = (m.find() ? fixtureOr("files-" + m.group(1) + ".json", "[]") : "{}").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, out.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(out);
+            }
+        });
         server.start();
     }
 
@@ -42,6 +54,12 @@ final class FakeGithub implements AutoCloseable {
     }
 
     private static String fixtureFor(String requestBody) {
+        if (requestBody.contains("states: MERGED")) {
+            return fixture("fix-list.json");
+        }
+        if (requestBody.contains("blame(path")) {
+            return fixture("blame.json");
+        }
         // Order matters: the detail query also contains "__typename".
         if (requestBody.contains("nodes(ids:")) {
             return fixture("detail.json");
@@ -56,6 +74,14 @@ final class FakeGithub implements AutoCloseable {
             return fixture("list.json");
         }
         return "{\"errors\":[{\"message\":\"unexpected query\"}]}";
+    }
+
+    static String fixtureOr(String name, String fallback) {
+        try (InputStream in = FakeGithub.class.getResourceAsStream("/github/" + name)) {
+            return in == null ? fallback : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     static String fixture(String name) {

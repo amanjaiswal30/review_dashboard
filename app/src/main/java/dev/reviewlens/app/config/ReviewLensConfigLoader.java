@@ -1,6 +1,7 @@
 package dev.reviewlens.app.config;
 
 import dev.reviewlens.core.config.PluginConfig;
+import dev.reviewlens.core.escape.FixRules;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -76,7 +77,8 @@ public class ReviewLensConfigLoader {
                 plugins(resolved, "reviewers"),
                 plugins(resolved, "notifiers"),
                 ranking,
-                new PluginConfig(withIdentity(section(resolved, "outcomes"), "outcomes")).stringList("dismissPhrases"));
+                new PluginConfig(withIdentity(section(resolved, "outcomes"), "outcomes")).stringList("dismissPhrases"),
+                escapes(new PluginConfig(withIdentity(section(resolved, "escapes"), "escapes"))));
     }
 
     /**
@@ -90,6 +92,16 @@ public class ReviewLensConfigLoader {
     private static final java.util.regex.Pattern BARE_PLACEHOLDER =
             java.util.regex.Pattern.compile("([:,]\\s+|\\[\\s*)(\\$\\{[A-Za-z0-9_.:-]*\\})(?=\\s*(?:[,}\\]#]|$))",
                     java.util.regex.Pattern.MULTILINE);
+
+    static EscapeSettings escapes(PluginConfig c) {
+        FixRules d = FixRules.defaults();
+        java.util.regex.Pattern title = c.compile("titlePattern", c.string("titlePattern", FixRules.DEFAULT_TITLE_PATTERN));
+        java.util.Set<String> labels = c.has("labels") ? new java.util.HashSet<>(c.stringList("labels")) : d.labels();
+        FixRules rules = new FixRules(title, labels, c.integer("lookbackDays", d.lookbackDays()),
+                c.integer("maxFixPrs", d.maxFixPrs()), c.integer("maxFilesPerFix", d.maxFilesPerFix()));
+        boolean enabled = !"false".equalsIgnoreCase(c.string("enabled", "true"));
+        return new EscapeSettings(enabled, c.duration("interval", Duration.ofHours(6)), rules);
+    }
 
     private static List<PluginConfig> plugins(Map<String, Object> root, String key) {
         Object raw = root.get(key);

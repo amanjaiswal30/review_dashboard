@@ -15,7 +15,8 @@ export default function ReviewersPage() {
         <div>
           <h1>AI reviewers</h1>
           <p className="muted">What happened to each reviewer's findings. Rates are over closed findings
-            (fixed + dismissed + acknowledged + ignored); the count is shown with every rate.</p>
+            (fixed + dismissed + acknowledged + ignored + escaped); escape rate is over findings people did not act on.
+            The count is shown with every rate.</p>
         </div>
         <div className="actions" role="group" aria-label="Time window">
           {WINDOWS.map((d) => (
@@ -31,7 +32,7 @@ export default function ReviewersPage() {
             <thead>
               <tr>
                 <th>Reviewer</th><th>Findings</th><th>Fix rate</th><th>Noise rate</th><th>Ignore rate</th>
-                <th>Acknowledged</th><th>Still open</th><th>Per 100 changed lines</th><th>PRs</th>
+                <th>Escape rate</th><th>Acknowledged</th><th>Still open</th><th>Per 100 changed lines</th><th>PRs</th>
               </tr>
             </thead>
             <tbody>
@@ -45,6 +46,7 @@ export default function ReviewersPage() {
                     <td><Rate value={c.fixRate} n={c.fixed} of={c.closed} good /></td>
                     <td><Rate value={c.noiseRate} n={c.dismissed} of={c.closed} /></td>
                     <td><Rate value={c.ignoreRate} n={c.ignored} of={c.closed} /></td>
+                    <td><Rate value={c.escapeRate} n={c.escaped} of={c.ignored + c.dismissed + c.acknowledged + c.escaped} /></td>
                     <td><Rate value={c.acknowledgedRate} n={c.acknowledged} of={c.closed} /></td>
                     <td>{c.open}</td>
                     <td>{s.findingsPer100Lines ?? "–"}</td>
@@ -52,7 +54,7 @@ export default function ReviewersPage() {
                   </tr>
                 );
               })}
-              {scores.data?.length === 0 && <tr><td colSpan={9} className="muted">No findings in this window yet.</td></tr>}
+              {scores.data?.length === 0 && <tr><td colSpan={10} className="muted">No findings in this window yet.</td></tr>}
             </tbody>
           </table>
         </div>

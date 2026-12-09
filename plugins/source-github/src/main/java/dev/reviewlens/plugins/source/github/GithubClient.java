@@ -25,6 +25,7 @@ class GithubClient {
     private static final int MAX_ATTEMPTS = 3;
 
     private final URI endpoint;
+    private final String restBase;
     private final String token;
     private final HttpClient http;
     private final ObjectMapper json;
@@ -40,14 +41,15 @@ class GithubClient {
 
     record RateLimit(int limit, int remaining, Instant resetAt) {}
 
-    GithubClient(URI endpoint, String token, Duration timeout, Duration maxRateLimitWait) {
-        this(endpoint, token, HttpClient.newBuilder().connectTimeout(timeout).build(),
+    GithubClient(URI endpoint, String restBase, String token, Duration timeout, Duration maxRateLimitWait) {
+        this(endpoint, restBase, token, HttpClient.newBuilder().connectTimeout(timeout).build(),
                 new ObjectMapper(), Clock.systemUTC(), maxRateLimitWait, d -> Thread.sleep(d.toMillis()));
     }
 
-    GithubClient(URI endpoint, String token, HttpClient http, ObjectMapper json, Clock clock,
+    GithubClient(URI endpoint, String restBase, String token, HttpClient http, ObjectMapper json, Clock clock,
                  Duration maxRateLimitWait, Sleeper sleeper) {
         this.endpoint = endpoint;
+        this.restBase = restBase.endsWith("/") ? restBase.substring(0, restBase.length() - 1) : restBase;
         this.token = token;
         this.http = http;
         this.json = json;
@@ -62,31 +64,58 @@ class GithubClient {
 
     /** Runs a GraphQL document and returns its {@code data} node. Throws on HTTP or GraphQL errors. */
     JsonNode query(String document, Map<String, ?> variables) {
-        paceForRateLimit();
         ObjectNode body = json.createObjectNode();
         body.put("query", document);
         body.set("variables", json.valueToTree(variables == null ? Map.of() : variables));
+        String payload;
+        try {
+            payload = json.writeValueAsString(body);
+        } catch (IOException e) {
+            throw new GithubApiException("cannot encode GraphQL request", false, e);
+        }
+        JsonNode root = execute(() -> HttpRequest.newBuilder(endpoint)
+                .timeout(Duration.ofSeconds(60))
+                .header("Authorization", "bearer " + token)
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .header("User-Agent", "review-dashboard")
+                .POST(HttpRequest.BodyPublishers.ofString(payload))
+                .build(), endpoint.toString());
+        JsonNode errors = root.path("errors");
+        if (errors.isArray() && !errors.isEmpty()) {
+            throw new GithubApiException("GraphQL error: " + abbreviate(errors.toString()), false);
+        }
+        JsonNode data = root.path("data");
+        recordRateLimit(data.path("rateLimit"));
+        return data;
+    }
 
+    /** GET on the REST API, e.g. {@code /repos/o/r/pulls/1/files?per_page=100}. */
+    JsonNode rest(String pathAndQuery) {
+        URI uri = URI.create(restBase + pathAndQuery);
+        return execute(() -> HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofSeconds(60))
+                .header("Authorization", "bearer " + token)
+                .header("Accept", "application/vnd.github+json")
+                .header("User-Agent", "review-dashboard")
+                .GET()
+                .build(), uri.toString());
+    }
+
+    private JsonNode execute(java.util.function.Supplier<HttpRequest> request, String target) {
+        paceForRateLimit();
         GithubApiException last = null;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
-                HttpRequest request = HttpRequest.newBuilder(endpoint)
-                        .timeout(Duration.ofSeconds(60))
-                        .header("Authorization", "bearer " + token)
-                        .header("Content-Type", "application/json")
-                        .header("Accept", "application/json")
-                        .header("User-Agent", "review-dashboard")
-                        .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
-                        .build();
-                HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<String> response = http.send(request.get(), HttpResponse.BodyHandlers.ofString());
                 int status = response.statusCode();
 
                 if (status == 401) {
-                    throw new GithubApiException("401 Unauthorized from " + endpoint + ": check the token", false);
+                    throw new GithubApiException("401 Unauthorized from " + target + ": check the token", false);
                 }
                 if (status == 403 || status == 429) {
                     Duration wait = retryAfter(response).orElse(Duration.ofSeconds(60));
-                    last = new GithubApiException(status + " from " + endpoint + " (rate limited or forbidden)", true);
+                    last = new GithubApiException(status + " from " + target + " (rate limited or forbidden)", true);
                     if (attempt < MAX_ATTEMPTS && wait.compareTo(maxRateLimitWait) <= 0) {
                         LOG.log(System.Logger.Level.WARNING, "GitHub returned {0}; waiting {1}s", status, wait.toSeconds());
                         sleeper.sleep(wait);
@@ -95,24 +124,16 @@ class GithubClient {
                     throw last;
                 }
                 if (status >= 500) {
-                    last = new GithubApiException(status + " from " + endpoint, true);
+                    last = new GithubApiException(status + " from " + target, true);
                     sleeper.sleep(Duration.ofSeconds(2L * attempt));
                     continue;
                 }
                 if (status != 200) {
-                    throw new GithubApiException("HTTP " + status + " from " + endpoint + ": " + abbreviate(response.body()), false);
+                    throw new GithubApiException("HTTP " + status + " from " + target + ": " + abbreviate(response.body()), false);
                 }
-
-                JsonNode root = json.readTree(response.body());
-                JsonNode errors = root.path("errors");
-                if (errors.isArray() && !errors.isEmpty()) {
-                    throw new GithubApiException("GraphQL error: " + abbreviate(errors.toString()), false);
-                }
-                JsonNode data = root.path("data");
-                recordRateLimit(data.path("rateLimit"));
-                return data;
+                return json.readTree(response.body());
             } catch (IOException e) {
-                last = new GithubApiException("I/O error calling " + endpoint + ": " + e.getMessage(), true, e);
+                last = new GithubApiException("I/O error calling " + target + ": " + e.getMessage(), true, e);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new GithubApiException("interrupted", false, e);

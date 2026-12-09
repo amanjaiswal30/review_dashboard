@@ -62,3 +62,5 @@ button:disabled { opacity: 0.6; cursor: default; }
 .out-abandoned { background: #f3f4f6; color: var(--muted); }
 button.selected { background: #111827; color: #fff; border-color: #111827; }
 .actions.wrap { flex-wrap: wrap; margin-bottom: 8px; }
+.out-escaped { background: #7c2d12; color: #fff; }
+.findings li > div.small { flex-basis: 100%; }

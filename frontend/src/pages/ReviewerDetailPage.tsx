@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, OUTCOME_HELP, Outcome, OutcomeCounts, when } from "../api";
 import { Rate } from "./ReviewersPage";
 
-const OUTCOMES: Outcome[] = ["FIXED", "DISMISSED", "IGNORED", "ACKNOWLEDGED", "OPEN"];
+const OUTCOMES: Outcome[] = ["FIXED", "ESCAPED", "DISMISSED", "IGNORED", "ACKNOWLEDGED", "OPEN"];
 
 export default function ReviewerDetailPage() {
   const { id = "" } = useParams();
@@ -69,7 +69,7 @@ function Breakdown({ rows }: { rows: OutcomeCounts[] | undefined }) {
   return (
     <div className="table-wrap">
       <table>
-        <thead><tr><th></th><th>Findings</th><th>Fix</th><th>Noise</th><th>Ignore</th><th>Open</th></tr></thead>
+        <thead><tr><th></th><th>Findings</th><th>Fix</th><th>Noise</th><th>Ignore</th><th>Escaped</th><th>Open</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.key}>
@@ -78,6 +78,7 @@ function Breakdown({ rows }: { rows: OutcomeCounts[] | undefined }) {
               <td><Rate value={r.fixRate} n={r.fixed} of={r.closed} good /></td>
               <td><Rate value={r.noiseRate} n={r.dismissed} of={r.closed} /></td>
               <td><Rate value={r.ignoreRate} n={r.ignored} of={r.closed} /></td>
+              <td>{r.escaped}</td>
               <td>{r.open}</td>
             </tr>
           ))}

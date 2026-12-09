@@ -1,6 +1,10 @@
 package dev.reviewlens.plugins.source.github;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.reviewlens.core.escape.BlameMapper;
+import dev.reviewlens.core.escape.DiffLines;
+import dev.reviewlens.core.escape.FixRules;
+import dev.reviewlens.core.model.FixTrace;
 import dev.reviewlens.core.model.PullRequestSnapshot;
 import dev.reviewlens.core.model.RepoRef;
 import dev.reviewlens.core.port.Capability;
@@ -49,7 +53,7 @@ public final class GithubSource implements SourceConnector {
 
     @Override
     public Set<Capability> capabilities() {
-        Set<Capability> caps = EnumSet.of(Capability.RESOLVABLE_THREADS);
+        Set<Capability> caps = EnumSet.of(Capability.RESOLVABLE_THREADS, Capability.FIX_HISTORY);
         Features f = features;
         if (f == null || f.annotations()) {
             caps.add(Capability.CHECK_ANNOTATIONS);
@@ -113,6 +117,96 @@ public final class GithubSource implements SourceConnector {
         }
         out.sort(Comparator.comparing(PullRequestSnapshot::updatedAt, Comparator.nullsLast(Comparator.reverseOrder())));
         return out.stream();
+    }
+
+    @Override
+    public List<FixTrace> traceFixes(RepoRef repo, Instant since, FixRules rules) {
+        List<FixTrace> out = new ArrayList<>();
+        for (JsonNode fix : listFixCandidates(repo, since, rules)) {
+            int number = fix.path("number").asInt();
+            String baseOid = fix.path("baseRefOid").asText(null);
+            if (baseOid == null) {
+                continue;
+            }
+            Map<String, Integer> perPrPath = new LinkedHashMap<>(); // "pr\u0000path" -> lines
+            int files = 0;
+            for (JsonNode file : client.rest("/repos/" + repo.owner() + "/" + repo.name() + "/pulls/" + number
+                    + "/files?per_page=100")) {
+                String status = file.path("status").asText("");
+                if ("added".equals(status) || !file.hasNonNull("patch")) {
+                    continue; // new files have no history; binary/huge files have no patch
+                }
+                if (++files > rules.maxFilesPerFix()) {
+                    break;
+                }
+                String path = file.hasNonNull("previous_filename") ? file.get("previous_filename").asText() : file.path("filename").asText();
+                var lines = DiffLines.oldChangedLines(file.get("patch").asText());
+                if (lines.isEmpty()) {
+                    continue;
+                }
+                List<BlameMapper.Range> ranges = blame(repo, baseOid, path);
+                BlameMapper.linesByPr(lines, ranges, number)
+                        .forEach((pr, n) -> perPrPath.merge(pr + "\u0000" + path, n, Integer::sum));
+            }
+            List<FixTrace.IntroducedChange> introduced = new ArrayList<>();
+            perPrPath.forEach((key, n) -> {
+                int sep = key.indexOf('\u0000');
+                introduced.add(new FixTrace.IntroducedChange(Integer.parseInt(key.substring(0, sep)), key.substring(sep + 1), n));
+            });
+            out.add(new FixTrace(repo, number, fix.path("url").asText(), fix.path("title").asText(""),
+                    GithubMapper.instant(fix.path("mergedAt")), fix.path("reason").asText(), introduced));
+        }
+        return out;
+    }
+
+    /** Merged PRs since {@code since} that the rules consider bug fixes, newest first, capped. */
+    List<JsonNode> listFixCandidates(RepoRef repo, Instant since, FixRules rules) {
+        List<JsonNode> out = new ArrayList<>();
+        String cursor = null;
+        while (out.size() < rules.maxFixPrs()) {
+            Map<String, Object> vars = new LinkedHashMap<>();
+            vars.put("owner", repo.owner());
+            vars.put("name", repo.name());
+            vars.put("cursor", cursor);
+            JsonNode page = client.query(GithubQueries.FIX_LIST, vars).path("repository").path("pullRequests");
+            for (JsonNode pr : page.path("nodes")) {
+                Instant updated = GithubMapper.instant(pr.path("updatedAt"));
+                if (since != null && updated != null && !updated.isAfter(since)) {
+                    return out;
+                }
+                Instant merged = GithubMapper.instant(pr.path("mergedAt"));
+                if (merged == null || (since != null && !merged.isAfter(since))) {
+                    continue;
+                }
+                Set<String> labels = new HashSet<>();
+                pr.path("labels").path("nodes").forEach(l -> labels.add(l.path("name").asText()));
+                String reason = rules.matchReason(pr.path("title").asText(""), labels);
+                if (reason != null) {
+                    ((com.fasterxml.jackson.databind.node.ObjectNode) pr).put("reason", reason);
+                    out.add(pr);
+                    if (out.size() >= rules.maxFixPrs()) {
+                        return out;
+                    }
+                }
+            }
+            if (!page.path("pageInfo").path("hasNextPage").asBoolean(false)) {
+                return out;
+            }
+            cursor = page.path("pageInfo").path("endCursor").asText();
+        }
+        return out;
+    }
+
+    private List<BlameMapper.Range> blame(RepoRef repo, String oid, String path) {
+        JsonNode data = client.query(GithubQueries.BLAME,
+                Map.of("owner", repo.owner(), "name", repo.name(), "oid", oid, "path", path));
+        List<BlameMapper.Range> ranges = new ArrayList<>();
+        for (JsonNode r : data.path("repository").path("object").path("blame").path("ranges")) {
+            JsonNode prs = r.path("commit").path("associatedPullRequests").path("nodes");
+            Integer pr = prs.isArray() && !prs.isEmpty() ? prs.get(0).path("number").asInt() : null;
+            ranges.add(new BlameMapper.Range(r.path("startingLine").asInt(), r.path("endingLine").asInt(), pr));
+        }
+        return ranges;
     }
 
     /** Phase 1: ids of PRs updated after {@code since}, newest first. Stops paging at the cursor. */

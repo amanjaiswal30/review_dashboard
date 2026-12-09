@@ -2,7 +2,9 @@ package dev.reviewlens.plugins.source.github;
 
 import dev.reviewlens.core.config.PluginConfig;
 import dev.reviewlens.core.config.PluginConfigException;
+import dev.reviewlens.core.escape.FixRules;
 import dev.reviewlens.core.model.CiState;
+import dev.reviewlens.core.model.FixTrace;
 import dev.reviewlens.core.model.PullRequestSnapshot;
 import dev.reviewlens.core.model.RepoRef;
 import dev.reviewlens.core.model.ReviewerStatus;
@@ -125,6 +127,28 @@ class GithubSourceTest {
         github.forcedStatus = 401;
         assertThat(source.check().status()).isEqualTo(HealthReport.Status.FAIL);
         assertThat(source.check().summary()).contains("401");
+    }
+
+    @Test
+    void tracesFixPrsBackToTheIntroducingPr() {
+        List<FixTrace> traces = source.traceFixes(source.repositories().get(0),
+                Instant.parse("2026-02-15T00:00:00Z"), FixRules.defaults());
+        // PR 6 is docs (not a fix); PR 3 is before the window
+        assertThat(traces).singleElement().satisfies(t -> {
+            assertThat(t.number()).isEqualTo(5);
+            assertThat(t.reason()).isEqualTo("title");
+            // old line 50 was changed; blame says PR #2 wrote it. Added files and files without a patch are skipped.
+            assertThat(t.introduced()).containsExactly(new FixTrace.IntroducedChange(2, "src/RateLimitFilter.java", 1));
+        });
+        assertThat(github.requests).contains("REST /api/v3/repos/acme/widgets/pulls/5/files");
+        assertThat(source.capabilities()).contains(Capability.FIX_HISTORY);
+    }
+
+    @Test
+    void derivesRestBaseFromGraphqlUrl() {
+        assertThat(GithubSourceFactory.deriveRestBase("https://api.github.com/graphql")).isEqualTo("https://api.github.com");
+        assertThat(GithubSourceFactory.deriveRestBase("https://ghe.corp/api/graphql")).isEqualTo("https://ghe.corp/api/v3");
+        assertThat(GithubSourceFactory.deriveRestBase("https://api.acme.ghe.com/graphql")).isEqualTo("https://api.acme.ghe.com");
     }
 
     @Test

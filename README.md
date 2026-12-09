@@ -85,6 +85,25 @@ ACKNOWLEDGED (if resolved) or IGNORED (if merged). Treat rates as trends, and re
 API: `GET /api/reviewers?days=30`, `GET /api/reviewers/{id}/breakdown?by=severity|category`,
 `GET /api/reviewers/{id}/findings?outcome=FIXED`.
 
+## Escape detection
+
+Every few hours (and on demand from the **Escapes** page) the dashboard:
+
+1. finds merged **bug-fix PRs**: title starts with revert / fix / hotfix / bugfix, or a label such as
+   `bug`, `hotfix`, `regression` (configurable under `escapes:`);
+2. reads each fix's diff and takes the lines it changed in the old code;
+3. runs **git blame** (GitHub GraphQL) on those lines to find which PR last wrote them;
+4. marks AI findings on that PR, **in the same file**, that people ignored, dismissed or acknowledged
+   without a change, as **ESCAPED**.
+
+The scorecard gains an **escape rate**: of the findings people did not act on, how many a later fix
+suggests were right. The Escapes page lists each one with the original PR and the fix PR.
+
+**Precision:** matching is by PR and file, not by exact line, because line numbers shift between the
+original PR and the fix. A large file touched by both a finding and an unrelated fix can produce a
+false escape, so each entry links to both PRs for a quick check. Fix detection relies on titles and
+labels, so repos that don't label fixes will show fewer escapes.
+
 ## Plugging in an AI reviewer
 
 Most AI review tools either post inline review comments or publish check-run annotations.
@@ -155,8 +174,7 @@ Weights live under `ranking:` in the config.
 
 ## Roadmap
 
-Escape detection (ignored or dismissed findings whose lines were later reverted or hotfixed),
-side-by-side reviewer comparison with cost per useful finding, Slack and Teams notifiers, merge
+Side-by-side reviewer comparison with cost per useful finding, Slack and Teams notifiers, merge
 gates via check runs, review analytics trends, webhook mode, GitLab/Bitbucket/Azure DevOps sources,
 and replay evaluation of AI reviewers against past bugs.
 

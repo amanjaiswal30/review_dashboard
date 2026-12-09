@@ -4,6 +4,7 @@ import PrPage from "./pages/PrPage";
 import PluginsPage from "./pages/PluginsPage";
 import ReviewersPage from "./pages/ReviewersPage";
 import ReviewerDetailPage from "./pages/ReviewerDetailPage";
+import EscapesPage from "./pages/EscapesPage";
 
 export default function App() {
   return (
@@ -12,6 +13,7 @@ export default function App() {
         <div className="brand"><span className="logo" aria-hidden="true" />Review Dashboard</div>
         <NavLink to="/" end>Review queue</NavLink>
         <NavLink to="/reviewers">AI reviewers</NavLink>
+        <NavLink to="/escapes">Escapes</NavLink>
         <NavLink to="/plugins">Plugins</NavLink>
         <a href="/swagger-ui.html">API docs</a>
       </nav>
@@ -21,6 +23,7 @@ export default function App() {
           <Route path="/prs/:id" element={<PrPage />} />
           <Route path="/reviewers" element={<ReviewersPage />} />
           <Route path="/reviewers/:id" element={<ReviewerDetailPage />} />
+          <Route path="/escapes" element={<EscapesPage />} />
           <Route path="/plugins" element={<PluginsPage />} />
         </Routes>
       </main>

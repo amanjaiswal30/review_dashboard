@@ -1,0 +1,5 @@
+{"data":{"rateLimit":{"limit":5000,"remaining":4960,"resetAt":"2030-01-01T00:00:00Z"},
+ "repository":{"object":{"blame":{"ranges":[
+  {"startingLine":1,"endingLine":40,"commit":{"oid":"c1","associatedPullRequests":{"nodes":[{"number":1}]}}},
+  {"startingLine":41,"endingLine":60,"commit":{"oid":"c2","associatedPullRequests":{"nodes":[{"number":2}]}}},
+  {"startingLine":61,"endingLine":100,"commit":{"oid":"c3","associatedPullRequests":{"nodes":[]}}}]}}}}}

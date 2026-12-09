@@ -1,0 +1,3 @@
+[{"filename":"src/RateLimitFilter.java","status":"modified","patch":"@@ -48,4 +48,4 @@ class RateLimitFilter\n a\n b\n-        if (b == null) { b = new TokenBucket(tier.rps()); buckets.put(partner, b); }\n+        TokenBucket b = buckets.computeIfAbsent(partner, p -> new TokenBucket(tier.rps()));\n d"},
+ {"filename":"docs/tiers.md","status":"added","patch":"@@ -0,0 +1 @@\n+# Tiers"},
+ {"filename":"img/logo.png","status":"modified"}]

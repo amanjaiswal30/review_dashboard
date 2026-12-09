@@ -31,6 +31,36 @@ final class GithubQueries {
             }
             """;
 
+    /** Merged PRs, most recently updated first, with what is needed to decide whether each is a fix. */
+    static final String FIX_LIST = """
+            query($owner: String!, $name: String!, $cursor: String) {
+              rateLimit { limit remaining resetAt }
+              repository(owner: $owner, name: $name) {
+                pullRequests(states: MERGED, first: 50, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { number title url mergedAt updatedAt baseRefOid labels(first: 20) { nodes { name } } }
+                }
+              }
+            }
+            """;
+
+    /** Blame of one file at one commit, with the PR behind each range. */
+    static final String BLAME = """
+            query($owner: String!, $name: String!, $oid: GitObjectID!, $path: String!) {
+              rateLimit { limit remaining resetAt }
+              repository(owner: $owner, name: $name) {
+                object(oid: $oid) {
+                  ... on Commit {
+                    blame(path: $path) {
+                      ranges { startingLine endingLine
+                        commit { oid associatedPullRequests(first: 1) { nodes { number } } } }
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
     static String detail(boolean withCiRollup, boolean withAnnotations) {
         String ci = withCiRollup ? "statusCheckRollup { state }" : "";
         String annotations = withAnnotations ? """

@@ -7,18 +7,29 @@ package dev.reviewlens.app.scorecard;
  */
 public record OutcomeCounts(
         String key, long total, long open, long fixed, long dismissed, long acknowledged, long ignored, long abandoned,
-        long closed, Double fixRate, Double noiseRate, Double ignoreRate, Double acknowledgedRate, boolean lowSample) {
+        long escaped, long closed, Double fixRate, Double noiseRate, Double ignoreRate, Double acknowledgedRate,
+        Double escapeRate, boolean lowSample) {
 
     /** Below this many closed findings a rate is flagged as low-sample in the UI. */
     public static final int LOW_SAMPLE = 10;
 
     public static OutcomeCounts of(String key, long open, long fixed, long dismissed, long acknowledged,
                                    long ignored, long abandoned) {
-        long closed = fixed + dismissed + acknowledged + ignored;
+        return of(key, open, fixed, dismissed, acknowledged, ignored, abandoned, 0);
+    }
+
+    /**
+     * {@code escapeRate} = escaped ÷ (ignored + dismissed + acknowledged + escaped): of the findings people
+     * did not act on, how many a later bug fix suggests were right.
+     */
+    public static OutcomeCounts of(String key, long open, long fixed, long dismissed, long acknowledged,
+                                   long ignored, long abandoned, long escaped) {
+        long closed = fixed + dismissed + acknowledged + ignored + escaped;
         long total = closed + open + abandoned;
-        return new OutcomeCounts(key, total, open, fixed, dismissed, acknowledged, ignored, abandoned, closed,
+        long notActedOn = ignored + dismissed + acknowledged + escaped;
+        return new OutcomeCounts(key, total, open, fixed, dismissed, acknowledged, ignored, abandoned, escaped, closed,
                 rate(fixed, closed), rate(dismissed, closed), rate(ignored, closed), rate(acknowledged, closed),
-                closed < LOW_SAMPLE);
+                rate(escaped, notActedOn), closed < LOW_SAMPLE);
     }
 
     private static Double rate(long part, long whole) {

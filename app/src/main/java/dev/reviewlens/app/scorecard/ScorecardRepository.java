@@ -21,7 +21,8 @@ public class ScorecardRepository {
             count(*) filter (where f.outcome = 'DISMISSED')    as dismissed_n,
             count(*) filter (where f.outcome = 'ACKNOWLEDGED') as acknowledged_n,
             count(*) filter (where f.outcome = 'IGNORED')      as ignored_n,
-            count(*) filter (where f.outcome = 'ABANDONED')    as abandoned_n
+            count(*) filter (where f.outcome = 'ABANDONED')    as abandoned_n,
+            count(*) filter (where f.outcome = 'ESCAPED')      as escaped_n
             """;
 
     static final String WINDOW = "coalesce(f.created_at, f.first_seen) > now() - make_interval(days => :days)";
@@ -103,7 +104,7 @@ public class ScorecardRepository {
     private static OutcomeCounts counts(ResultSet rs) throws SQLException {
         return OutcomeCounts.of(rs.getString("k"), rs.getLong("open_n"), rs.getLong("fixed_n"),
                 rs.getLong("dismissed_n"), rs.getLong("acknowledged_n"), rs.getLong("ignored_n"),
-                rs.getLong("abandoned_n"));
+                rs.getLong("abandoned_n"), rs.getLong("escaped_n"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

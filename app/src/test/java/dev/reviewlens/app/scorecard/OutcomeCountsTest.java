@@ -35,6 +35,15 @@ class OutcomeCountsTest {
     }
 
     @Test
+    void escapeRateIsOverFindingsNotActedOn() {
+        // 2 fixed (acted on); 3 ignored + 1 dismissed + 0 acknowledged + 1 escaped = 5 not acted on
+        OutcomeCounts c = OutcomeCounts.of("bot", 0, 2, 1, 0, 3, 0, 1);
+        assertThat(c.closed()).isEqualTo(7);
+        assertThat(c.escapeRate()).isEqualTo(20.0);
+        assertThat(OutcomeCounts.of("bot", 1, 1, 0, 0, 0, 0).escapeRate()).isNull();
+    }
+
+    @Test
     void volumeIsNormalisedPerHundredChangedLines() {
         OutcomeCounts c = OutcomeCounts.of("bot", 0, 4, 0, 0, 0, 0);
         assertThat(ReviewerScore.of("bot", c, 2, 500).findingsPer100Lines()).isEqualTo(0.8);

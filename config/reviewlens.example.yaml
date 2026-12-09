@@ -72,3 +72,15 @@ ranking:
 # Omit to use the built-in list (false positive, won't fix, not an issue, by design, intended, ...).
 # outcomes:
 #   dismissPhrases: ["false positive", "won't fix", "not an issue", "by design"]
+
+# ------------------------------------------------------------------ escapes
+# Finds merged bug-fix PRs, traces the lines they changed back to the PR that wrote them (git blame),
+# and marks AI findings on those PRs and files that people ignored or dismissed as ESCAPED.
+# escapes:
+#   enabled: true
+#   interval: 6h
+#   lookbackDays: 30
+#   titlePattern: "(?i)^\\s*\\[?(revert|fix(es|ed)?|hot\\s*fix|bug\\s*fix)\\b"
+#   labels: [bug, hotfix, regression, revert]
+#   maxFixPrs: 50          # per repo per run
+#   maxFilesPerFix: 10

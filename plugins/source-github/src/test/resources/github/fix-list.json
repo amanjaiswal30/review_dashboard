@@ -1,0 +1,5 @@
+{"data":{"rateLimit":{"limit":5000,"remaining":4970,"resetAt":"2030-01-01T00:00:00Z"},
+ "repository":{"pullRequests":{"pageInfo":{"hasNextPage":true,"endCursor":"Zml4"},"nodes":[
+  {"number":5,"title":"Revert \"Add rate-limit tiers\"","url":"https://github.example/acme/widgets/pull/5","mergedAt":"2026-03-05T10:00:00Z","updatedAt":"2026-03-05T10:00:00Z","baseRefOid":"abc123","labels":{"nodes":[]}},
+  {"number":6,"title":"Add docs for tiers","url":"https://github.example/acme/widgets/pull/6","mergedAt":"2026-03-04T10:00:00Z","updatedAt":"2026-03-04T10:00:00Z","baseRefOid":"def456","labels":{"nodes":[{"name":"documentation"}]}},
+  {"number":3,"title":"Fix old thing","url":"https://github.example/acme/widgets/pull/3","mergedAt":"2026-01-01T10:00:00Z","updatedAt":"2026-01-01T10:00:00Z","baseRefOid":"zzz","labels":{"nodes":[]}}]}}}}

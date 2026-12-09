@@ -129,9 +129,11 @@ public class ReviewStore {
                                     severity = excluded.severity, category = excluded.category,
                                     summary = excluded.summary, url = excluded.url,
                                     is_resolved = excluded.is_resolved,
-                                    outcome_at = case when finding.outcome is distinct from excluded.outcome
+                                    outcome_at = case when finding.outcome = 'ESCAPED' then finding.outcome_at
+                                                      when finding.outcome is distinct from excluded.outcome
                                                       then now() else finding.outcome_at end,
-                                    outcome = excluded.outcome
+                                    outcome = case when finding.outcome = 'ESCAPED' then finding.outcome
+                                                   else excluded.outcome end
                                 returning id, outcome)
                             insert into finding_event (finding_id, outcome)
                             select up.id, up.outcome from up left join old on old.id = up.id
