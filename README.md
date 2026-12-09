@@ -22,7 +22,7 @@ SourceConnector   ReviewerAdapter        Notifier          ← ports (core modul
 
 ## Quick start
 
-Prerequisites: JDK 21, Docker (for Postgres), Node 20+ (only to rebuild the UI).
+Prerequisites: JDK 17 or newer, Docker (for Postgres), Node 20+ (only to rebuild the UI).
 
 ```bash
 # 1. Database

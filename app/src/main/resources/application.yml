@@ -10,9 +10,6 @@ spring:
     password: ${DB_PASSWORD:reviews}
   flyway:
     enabled: true
-  threads:
-    virtual:
-      enabled: true
   cache:
     cache-names: queue,summary
     caffeine:

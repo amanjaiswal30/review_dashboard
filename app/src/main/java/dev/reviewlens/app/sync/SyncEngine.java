@@ -62,7 +62,7 @@ public class SyncEngine implements SchedulingConfigurer {
         registrar.addFixedDelayTask(this::runAll, config.syncInterval());
     }
 
-    /** One sync cycle over all sources, each on its own virtual thread so a slow host doesn't block others. */
+    /** One sync cycle over all sources, each on its own thread so a slow host doesn't block others. */
     public void runAll() {
         if (!running.tryLock()) {
             log.info("sync already running; skipping this trigger");
@@ -76,18 +76,29 @@ public class SyncEngine implements SchedulingConfigurer {
     }
 
     private void runAllLocked() {
-        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+        List<SourceConnector> sources = registry.sources();
+        ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, sources.size()), r -> {
+            Thread t = new Thread(r, "sync-source");
+            t.setDaemon(true);
+            return t;
+        });
+        try {
             List<Future<?>> futures = new ArrayList<>();
-            for (SourceConnector source : registry.sources()) {
+            for (SourceConnector source : sources) {
                 futures.add(pool.submit(() -> syncSource(source)));
             }
             for (Future<?> f : futures) {
                 try {
                     f.get();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
                 } catch (Exception e) {
                     log.warn("sync task failed", e);
                 }
             }
+        } finally {
+            pool.shutdown();
         }
         caches.getCacheNames().forEach(name -> {
             var cache = caches.getCache(name);

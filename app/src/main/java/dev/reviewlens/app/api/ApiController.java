@@ -82,7 +82,9 @@ public class ApiController {
     @PostMapping("/sync")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Map<String, String> syncNow() {
-        Thread.ofVirtual().name("manual-sync").start(sync::runAll);
+        Thread t = new Thread(sync::runAll, "manual-sync");
+        t.setDaemon(true);
+        t.start();
         return Map.of("status", "started");
     }
 }

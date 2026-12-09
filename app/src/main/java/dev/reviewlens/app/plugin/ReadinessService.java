@@ -30,7 +30,9 @@ public class ReadinessService {
 
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
-        Thread.ofVirtual().name("readiness").start(this::checkAll);
+        Thread t = new Thread(this::checkAll, "readiness");
+        t.setDaemon(true);
+        t.start();
     }
 
     public List<CheckResult> checkAll() {
