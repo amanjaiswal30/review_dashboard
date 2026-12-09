@@ -1,0 +1,2 @@
+[{"filename":"src/RateLimitFilter.java","status":"modified","patch":"@@ -40,3 +40,6 @@ class RateLimitFilter\n a\n+        TokenBucket b = buckets.get(partner);\n+        if (b == null) { b = new TokenBucket(tier.rps()); buckets.put(partner, b); }\n b"},
+ {"filename":"img/logo.png","status":"added"}]

@@ -7,5 +7,6 @@ include(
     "plugins:reviewer-check-annotations",
     "plugins:notifier-log",
     "plugins:notifier-webhook",
+    "plugins:reviewer-command",
     "app",
 )

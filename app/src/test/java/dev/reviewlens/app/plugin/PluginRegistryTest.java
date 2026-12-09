@@ -25,7 +25,7 @@ class PluginRegistryTest {
         return new ReviewLensConfig(Path.of("x"), Duration.ofMinutes(1), 90, List.of(source), reviewers,
                 List.of(log), RankingWeights.defaults(), List.of(),
                 dev.reviewlens.app.config.EscapeSettings.defaults(), List.of(),
-                dev.reviewlens.app.config.DigestSettings.defaults());
+                dev.reviewlens.app.config.DigestSettings.defaults(), List.of());
     }
 
     @Test

@@ -18,5 +18,6 @@ public record ReviewLensConfig(
         List<String> dismissPhrases,
         EscapeSettings escapes,
         List<PluginConfig> gates,
-        DigestSettings digest) {
+        DigestSettings digest,
+        List<PluginConfig> replayers) {
 }

@@ -78,6 +78,14 @@ export interface Digest {
 }
 export interface DigestPreview { digest: Digest; settings: { enabled: boolean; cron: string; slaHours: number; notifiers: string[] }; }
 
+export interface RunScore {
+  runId: number; reviewerId: string; mode: "replay" | "recorded"; status: string; startedAt: string | null; finishedAt: string | null;
+  prs: number; prsFailed: number; files: number; filesCaught: number; prsCaught: number; findings: number; onBuggyFiles: number;
+  fileRecall: number | null; prRecall: number | null; findingsPerPr: number | null; onTargetShare: number | null; error: string | null;
+}
+export interface EvalOverview { replayers: string[]; caseCount: number; recorded: RunScore[]; runs: RunScore[]; }
+export interface CaseResult { repo: string; prNumber: number; path: string; caught: boolean; finding: string | null; }
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path, { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${path}`);
@@ -109,6 +117,10 @@ export const api = {
   prGates: (id: string) => get<GateDecisionRow[]>(`/api/prs/${id}/gates`),
   digestPreview: () => get<DigestPreview>("/api/digest/preview"),
   sendDigest: () => post<Record<string, string>>("/api/digest/send"),
+  evalOverview: () => get<EvalOverview>("/api/eval"),
+  evalRun: (id: number) => get<{ score: RunScore; results: CaseResult[] }>(`/api/eval/runs/${id}`),
+  startEval: (reviewer: string, maxPrs: number) =>
+    post<{ runId: number }>(`/api/eval/runs?reviewer=${encodeURIComponent(reviewer)}&maxPrs=${maxPrs}`),
   scorecard: (days: number) => get<ReviewerScore[]>(`/api/reviewers?days=${days}`),
   breakdown: (id: string, by: "severity" | "category", days: number) =>
     get<OutcomeCounts[]>(`/api/reviewers/${encodeURIComponent(id)}/breakdown?by=${by}&days=${days}`),

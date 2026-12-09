@@ -9,6 +9,7 @@ import dev.reviewlens.core.model.PullRequestSnapshot;
 import dev.reviewlens.core.model.RepoRef;
 import dev.reviewlens.core.port.Capability;
 import dev.reviewlens.core.port.HealthReport;
+import dev.reviewlens.core.port.ReplayInput;
 import dev.reviewlens.core.port.SourceConnector;
 
 import java.time.Instant;
@@ -264,5 +265,24 @@ public final class GithubSource implements SourceConnector {
                 commitFields.contains("statusCheckRollup"),
                 commitFields.contains("checkSuites"),
                 data.path("viewer").path("login").asText("?"));
+    }
+
+    /** REST: the PR itself, then its files (up to 300, GitHub's cap for this endpoint). */
+    @Override
+    public ReplayInput replayInput(RepoRef repo, int number) {
+        String base = "/repos/" + repo.owner() + "/" + repo.name() + "/pulls/" + number;
+        JsonNode pr = client.rest(base);
+        List<ReplayInput.FileDiff> files = new ArrayList<>();
+        for (int page = 1; page <= 3; page++) {
+            JsonNode batch = client.rest(base + "/files?per_page=100&page=" + page);
+            for (JsonNode f : batch) {
+                files.add(new ReplayInput.FileDiff(f.path("filename").asText(), f.path("status").asText(),
+                        f.hasNonNull("patch") ? f.get("patch").asText() : ""));
+            }
+            if (batch.size() < 100) {
+                break;
+            }
+        }
+        return new ReplayInput(repo, number, pr.path("title").asText(""), pr.path("body").asText(""), files);
     }
 }

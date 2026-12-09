@@ -80,7 +80,8 @@ public class ReviewLensConfigLoader {
                 new PluginConfig(withIdentity(section(resolved, "outcomes"), "outcomes")).stringList("dismissPhrases"),
                 escapes(new PluginConfig(withIdentity(section(resolved, "escapes"), "escapes"))),
                 plugins(resolved, "gates"),
-                digest(new PluginConfig(withIdentity(section(resolved, "digest"), "digest"))));
+                digest(new PluginConfig(withIdentity(section(resolved, "digest"), "digest"))),
+                plugins(resolved, "replayers"));
     }
 
     /**

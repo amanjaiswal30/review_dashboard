@@ -148,6 +148,45 @@ Safety defaults:
 
 To enforce it, turn dry run off, then add the context (`review-dashboard/ai-findings`) as a required status check in the branch protection rules. The gate's token needs **Commit statuses: write** on those repos. To unblock a PR, people fix the code, reply with a dismiss phrase, or resolve the thread, exactly as they would anyway.
 
+## Replay evaluation
+
+Live outcome tracking tells you how a reviewer did on the PRs it happened to see. Replay asks a sharper question: **given the PRs that later turned out to contain bugs, which reviewer would have caught them?**
+
+1. **Cases come from escape detection.** Each merged bug fix is traced (git blame) to the earlier PRs that wrote the lines it changed, and to those files. That gives a set of real past PRs with known-buggy files, built from your own history with no labelling.
+2. **Replay.** Each case PR is fetched with its original diff and fed to a *replayable* reviewer (`replayers:` in the config). The reviewer never sees the fix.
+3. **Score.** A case file is **caught** if the reviewer raised any finding on it. The scores are:
+   - **file recall:** buggy files flagged ÷ buggy files
+   - **PR recall:** PRs with at least one buggy file flagged
+   - **findings per PR:** the volume you'd have to read
+   - **on target:** the share of findings that landed on a buggy file
+
+The live AI reviewers get the same scores from what they *actually said at the time* ("recorded"), counted only over PRs they reviewed. That makes the table a like-for-like comparison: the bot you pay for, a local model, a rule-based baseline, or a new tool you're trialling, all on the same bugs.
+
+`command-replay` runs any command. The PR arrives as JSON on stdin:
+
+```json
+{"repo": "o/r", "number": 12, "title": "...", "body": "...", "files": [{"path": "src/a.c", "status": "modified", "patch": "@@ ..."}]}
+```
+
+It writes findings to stdout, either as an array or as `{"findings": [...]}`:
+
+```json
+{"findings": [{"path": "src/a.c", "line": 42, "severity": "high", "category": "memory", "summary": "..."}]}
+```
+
+Two free examples are in `examples/replay/`:
+
+- `heuristic_reviewer.py`: a few regex rules and no setup. It's the floor any real reviewer should clear.
+- `ollama_reviewer.py`: a local model through [Ollama](https://ollama.com), using only the standard library.
+
+Runs execute one at a time in the background; start them from the **Replay** page or with `POST /api/eval/runs?reviewer=<id>&maxPrs=25`.
+
+**Read the numbers with care:**
+
+- Matching is by file, because blame maps a fix to files. A reviewer can flag the right file for the wrong reason, and the fix may touch lines that weren't the bug. Treat recall as an estimate for comparing reviewers on the *same* cases, and look at the per-case details.
+- Models trained on public code may already have seen the later fix, which flatters them on open-source repos.
+- Case PRs need their diff from the code host: replay makes REST calls per PR, so start small.
+
 ## Plugging in an AI reviewer
 
 Most AI review tools either post inline review comments or publish check-run annotations.
@@ -218,7 +257,7 @@ Weights live under `ranking:` in the config.
 
 ## Roadmap
 
-Replay evaluation of AI reviewers against past bugs (next), review analytics trends, webhook mode,
+Line-level replay scoring, review analytics trends, webhook mode,
 GitLab/Bitbucket/Azure DevOps sources, and a check-run gate with per-finding annotations.
 
 ## License

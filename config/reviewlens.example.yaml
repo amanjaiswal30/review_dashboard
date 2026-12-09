@@ -115,3 +115,18 @@ ranking:
 #     minFixRate: 30
 #     dryRun: true
 #     dashboardUrl: http://localhost:8080
+
+# ---------------------------------------------------------------- replayers
+# Reviewers that can be run on demand against past PRs, for replay evaluation (Replay page).
+# command-replay pipes the PR (title, description, per-file diff) as JSON to stdin and reads findings
+# as JSON from stdout, so anything works: a script around a model API, a local model, a vendor CLI.
+# replayers:
+#   - id: heuristic-baseline        # bundled, zero setup: the score any real reviewer should beat
+#     type: command-replay
+#     command: [python3, examples/replay/heuristic_reviewer.py]
+#   - id: local-llm                 # free: a local model through Ollama
+#     type: command-replay
+#     command: [python3, examples/replay/ollama_reviewer.py]
+#     env: { OLLAMA_MODEL: "qwen2.5-coder:7b" }
+#     timeout: 10m
+#     maxInputChars: 120000

@@ -65,7 +65,8 @@ public class ApiController {
                         "sources", registry.availableTypes(SourceConnector.class),
                         "reviewers", registry.availableTypes(ReviewerAdapter.class),
                         "notifiers", registry.availableTypes(Notifier.class),
-                        "gates", registry.availableTypes(dev.reviewlens.core.port.Gate.class)));
+                        "gates", registry.availableTypes(dev.reviewlens.core.port.Gate.class),
+                        "replayers", registry.availableTypes(dev.reviewlens.core.port.ReplayableReviewer.class)));
     }
 
     /** Re-runs every plugin self-check now. */

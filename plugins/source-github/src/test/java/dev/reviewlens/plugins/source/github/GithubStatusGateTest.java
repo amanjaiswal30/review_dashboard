@@ -30,6 +30,18 @@ class GithubStatusGateTest {
     }
 
     @Test
+    void providesAPrForReplay() throws Exception {
+        try (FakeGithub github = new FakeGithub()) {
+            var source = new GithubSourceFactory().create(new PluginConfig(Map.of("id", "g", "type", "github",
+                    "graphqlUrl", github.endpoint().toString(), "auth", Map.of("token", "t"), "repos", java.util.List.of("acme/widgets"))));
+            var input = source.replayInput(new RepoRef("g", "acme/widgets"), 2);
+            assertThat(input.title()).isEqualTo("Rate limit partners per tier");
+            assertThat(input.files()).extracting(f -> f.path()).containsExactly("src/RateLimitFilter.java", "img/logo.png");
+            assertThat(input.files().get(1).patch()).isEmpty();
+        }
+    }
+
+    @Test
     void requiresAToken() {
         assertThatThrownBy(() -> new GithubStatusGateFactory().create(new PluginConfig(Map.of("id", "gate", "type", "github-status"))))
                 .hasMessageContaining("auth.token is empty");

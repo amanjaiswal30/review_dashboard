@@ -49,7 +49,12 @@ final class FakeGithub implements AutoCloseable {
             requests.add("REST " + path);
             authHeaders.add(exchange.getRequestHeaders().getFirst("Authorization"));
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("/pulls/(\\d+)/files$").matcher(path);
-            byte[] out = (m.find() ? fixtureOr("files-" + m.group(1) + ".json", "[]") : "{}").getBytes(StandardCharsets.UTF_8);
+            java.util.regex.Matcher pr = java.util.regex.Pattern.compile("/pulls/(\\d+)$").matcher(path);
+            String query = exchange.getRequestURI().getQuery();
+            java.util.regex.Matcher pg = java.util.regex.Pattern.compile("(?:^|&)page=(\\d+)").matcher(query == null ? "" : query);
+            boolean laterPage = pg.find() && Integer.parseInt(pg.group(1)) > 1;
+            byte[] out = (m.find() ? (laterPage ? "[]" : fixtureOr("files-" + m.group(1) + ".json", "[]"))
+                    : pr.find() ? fixtureOr("pr-" + pr.group(1) + ".json", "{}") : "{}").getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, out.length);
             try (OutputStream os = exchange.getResponseBody()) {

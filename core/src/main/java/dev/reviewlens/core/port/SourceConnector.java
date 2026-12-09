@@ -31,4 +31,12 @@ public interface SourceConnector extends Plugin {
     default List<FixTrace> traceFixes(RepoRef repo, Instant since, FixRules rules) {
         return List.of();
     }
+
+    /**
+     * One PR's title, description and per-file diff, for replaying it through a reviewer. Sources that
+     * can't provide it return {@code null}.
+     */
+    default ReplayInput replayInput(RepoRef repo, int number) {
+        return null;
+    }
 }
