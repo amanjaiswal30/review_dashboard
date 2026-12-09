@@ -2,6 +2,7 @@ package dev.reviewlens.app.plugin;
 
 import dev.reviewlens.app.config.ReviewLensConfig;
 import dev.reviewlens.core.config.PluginConfig;
+import dev.reviewlens.core.port.Gate;
 import dev.reviewlens.core.port.Notifier;
 import dev.reviewlens.core.port.Plugin;
 import dev.reviewlens.core.port.PluginFactory;
@@ -33,6 +34,7 @@ public final class PluginRegistry {
     private final List<SourceConnector> sources;
     private final List<ReviewerAdapter> reviewers;
     private final List<Notifier> notifiers;
+    private final List<Gate> gates;
     private final List<PluginInfo> infos = new ArrayList<>();
 
     public record PluginInfo(String port, String id, String type) {}
@@ -54,8 +56,9 @@ public final class PluginRegistry {
         this.sources = build(SourceConnector.class, config.sources());
         this.reviewers = build(ReviewerAdapter.class, config.reviewers());
         this.notifiers = build(Notifier.class, config.notifiers());
-        log.info("Plugins ready: {} source(s), {} reviewer(s), {} notifier(s); available types: {}",
-                sources.size(), reviewers.size(), notifiers.size(), factories.keySet());
+        this.gates = build(Gate.class, config.gates());
+        log.info("Plugins ready: {} source(s), {} reviewer(s), {} notifier(s), {} gate(s); available types: {}",
+                sources.size(), reviewers.size(), notifiers.size(), gates.size(), factories.keySet());
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -102,6 +105,10 @@ public final class PluginRegistry {
 
     public List<Notifier> notifiers() {
         return notifiers;
+    }
+
+    public List<Gate> gates() {
+        return gates;
     }
 
     public List<PluginInfo> configured() {

@@ -55,10 +55,10 @@ public class ReviewStore {
         long prId = jdbc.sql("""
                         insert into pull_request (repo_id, external_id, number, title, author, url, state, is_draft,
                             additions, deletions, changed_files, ci_state, created_at, ready_at, first_review_at,
-                            merged_at, closed_at, updated_at, synced_at)
+                            merged_at, closed_at, updated_at, head_sha, synced_at)
                         values (:repoId, :externalId, :number, :title, :author, :url, :state, :draft,
                             :additions, :deletions, :changedFiles, :ci, :createdAt, :readyAt, :firstReviewAt,
-                            :mergedAt, :closedAt, :updatedAt, now())
+                            :mergedAt, :closedAt, :updatedAt, :headSha, now())
                         on conflict (repo_id, external_id) do update set
                             number = excluded.number, title = excluded.title, author = excluded.author,
                             url = excluded.url, state = excluded.state, is_draft = excluded.is_draft,
@@ -66,7 +66,8 @@ public class ReviewStore {
                             changed_files = excluded.changed_files, ci_state = excluded.ci_state,
                             ready_at = excluded.ready_at, first_review_at = excluded.first_review_at,
                             merged_at = excluded.merged_at, closed_at = excluded.closed_at,
-                            updated_at = excluded.updated_at, synced_at = now()
+                            updated_at = excluded.updated_at,
+                            head_sha = coalesce(excluded.head_sha, pull_request.head_sha), synced_at = now()
                         returning id""")
                 .param("repoId", repoId)
                 .param("externalId", pr.externalId())
@@ -86,6 +87,7 @@ public class ReviewStore {
                 .param("mergedAt", ts(pr.mergedAt()))
                 .param("closedAt", ts(pr.closedAt()))
                 .param("updatedAt", ts(pr.updatedAt() != null ? pr.updatedAt() : Instant.now()))
+                .param("headSha", pr.headSha())
                 .query(Long.class).single();
 
         jdbc.sql("delete from pr_reviewer where pr_id = :id").param("id", prId).update();

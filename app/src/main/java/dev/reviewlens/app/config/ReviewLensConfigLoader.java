@@ -78,7 +78,9 @@ public class ReviewLensConfigLoader {
                 plugins(resolved, "notifiers"),
                 ranking,
                 new PluginConfig(withIdentity(section(resolved, "outcomes"), "outcomes")).stringList("dismissPhrases"),
-                escapes(new PluginConfig(withIdentity(section(resolved, "escapes"), "escapes"))));
+                escapes(new PluginConfig(withIdentity(section(resolved, "escapes"), "escapes"))),
+                plugins(resolved, "gates"),
+                digest(new PluginConfig(withIdentity(section(resolved, "digest"), "digest"))));
     }
 
     /**
@@ -92,6 +94,13 @@ public class ReviewLensConfigLoader {
     private static final java.util.regex.Pattern BARE_PLACEHOLDER =
             java.util.regex.Pattern.compile("([:,]\\s+|\\[\\s*)(\\$\\{[A-Za-z0-9_.:-]*\\})(?=\\s*(?:[,}\\]#]|$))",
                     java.util.regex.Pattern.MULTILINE);
+
+    static DigestSettings digest(PluginConfig c) {
+        DigestSettings d = DigestSettings.defaults();
+        boolean enabled = "true".equalsIgnoreCase(c.string("enabled", "false"));
+        return new DigestSettings(enabled, c.string("cron", d.cron()), c.integer("slaHours", d.slaHours()),
+                c.stringList("notifiers"), c.string("dashboardUrl", null));
+    }
 
     static EscapeSettings escapes(PluginConfig c) {
         FixRules d = FixRules.defaults();

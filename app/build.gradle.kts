@@ -14,6 +14,7 @@ dependencies {
     runtimeOnly(project(":plugins:reviewer-comment-pattern"))
     runtimeOnly(project(":plugins:reviewer-check-annotations"))
     runtimeOnly(project(":plugins:notifier-log"))
+    runtimeOnly(project(":plugins:notifier-webhook"))
 
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")

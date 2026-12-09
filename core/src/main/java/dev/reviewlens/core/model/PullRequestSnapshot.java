@@ -27,7 +27,18 @@ public record PullRequestSnapshot(
         CiState ci,
         List<ReviewerStatus> reviewers,
         List<ReviewThread> threads,
-        List<Annotation> annotations) {
+        List<Annotation> annotations,
+        String headSha) {
+
+    /** Constructor for sources or tests that don't know the head commit. */
+    public PullRequestSnapshot(RepoRef repo, String externalId, int number, String title, String url, String author,
+                               PrState state, boolean draft, Instant createdAt, Instant readyAt, Instant updatedAt,
+                               Instant mergedAt, Instant closedAt, int additions, int deletions, int changedFiles,
+                               CiState ci, List<ReviewerStatus> reviewers, List<ReviewThread> threads,
+                               List<Annotation> annotations) {
+        this(repo, externalId, number, title, url, author, state, draft, createdAt, readyAt, updatedAt, mergedAt,
+                closedAt, additions, deletions, changedFiles, ci, reviewers, threads, annotations, null);
+    }
 
     public PullRequestSnapshot {
         reviewers = reviewers == null ? List.of() : List.copyOf(reviewers);

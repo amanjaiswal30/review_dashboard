@@ -2,6 +2,7 @@ package dev.reviewlens.app.sync;
 
 import dev.reviewlens.app.config.ReviewLensConfig;
 import dev.reviewlens.app.escape.EscapeStore;
+import dev.reviewlens.app.gate.GateService;
 import dev.reviewlens.app.plugin.PluginRegistry;
 import dev.reviewlens.app.store.ReviewStore;
 import dev.reviewlens.core.model.PullRequestSnapshot;
@@ -46,6 +47,7 @@ public class SyncEngine implements SchedulingConfigurer {
     private final ReviewLensConfig config;
     private final OutcomeClassifier classifier;
     private final EscapeStore escapes;
+    private final GateService gates;
     private final Map<String, SourceStatus> status = new ConcurrentHashMap<>();
     private final java.util.concurrent.locks.ReentrantLock running = new java.util.concurrent.locks.ReentrantLock();
 
@@ -53,7 +55,8 @@ public class SyncEngine implements SchedulingConfigurer {
                                int prsSynced, int findingsSeen, String lastError) {}
 
     public SyncEngine(PluginRegistry registry, ReviewStore store, TransactionTemplate tx,
-                      CacheManager caches, ReviewLensConfig config, EscapeStore escapes) {
+                      CacheManager caches, ReviewLensConfig config, EscapeStore escapes,
+                      GateService gates) {
         this.registry = registry;
         this.store = store;
         this.tx = tx;
@@ -61,6 +64,7 @@ public class SyncEngine implements SchedulingConfigurer {
         this.config = config;
         this.classifier = new OutcomeClassifier(config.dismissPhrases());
         this.escapes = escapes;
+        this.gates = gates;
     }
 
     @Override
@@ -172,6 +176,11 @@ public class SyncEngine implements SchedulingConfigurer {
         if (prs > 0) {
             // Findings that just became IGNORED may match fixes traced earlier.
             escapes.markEscapes(repoId);
+            try {
+                gates.evaluate(repo, repoId);
+            } catch (RuntimeException e) {
+                log.warn("gate evaluation for {} failed: {}", repo.fullName(), e.getMessage());
+            }
         }
         return new int[] {prs, findings};
     }

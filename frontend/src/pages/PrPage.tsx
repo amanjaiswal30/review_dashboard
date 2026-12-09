@@ -5,6 +5,8 @@ import { api, FindingView, OUTCOME_HELP, when } from "../api";
 export default function PrPage() {
   const { id = "" } = useParams();
   const pr = useQuery({ queryKey: ["pr", id], queryFn: () => api.pr(id) });
+  const gates = useQuery({ queryKey: ["pr-gates", id], queryFn: () => api.prGates(id) });
+  const policies = useQuery({ queryKey: ["gates"], queryFn: api.gates });
 
   if (pr.isLoading) return <p className="muted">Loading…</p>;
   if (pr.isError || !pr.data) return <p className="error">Could not load this PR.</p>;
@@ -63,6 +65,27 @@ export default function PrPage() {
             ))}
             {p.reviewers.length === 0 && <li className="muted">No human reviewers yet.</li>}
           </ul>
+          {gates.data && gates.data.length > 0 && (
+            <>
+              <h2>Merge gate</h2>
+              <ul className="plain">
+                {gates.data.map((g) => {
+                  const dry = policies.data?.[g.gateId]?.dryRun;
+                  return (
+                    <li key={g.gateId}>
+                      <span className={`pill ${g.state === "FAILURE" ? "bad" : "good"}`}>{g.state === "FAILURE" ? "Would block" : "Passes"}</span>{" "}
+                      <strong>{g.gateId}</strong>
+                      <div className="small">{g.description}</div>
+                      <div className="muted small">
+                        {dry ? "dry run: not published" : g.published ? "published to the code host" : g.error ? `not published: ${g.error}` : "not published"}
+                        {" · "}{when(g.decidedAt)}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
           <h2>Timeline</h2>
           <ul className="plain small">
             <li>Created {when(p.createdAt)}</li>

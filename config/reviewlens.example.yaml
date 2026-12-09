@@ -58,6 +58,9 @@ reviewers:
 notifiers:
   - id: console
     type: log
+  # - id: team-slack
+  #   type: slack-webhook            # or teams-webhook, or webhook (generic JSON: subject, text, link)
+  #   url: "${SLACK_WEBHOOK_URL}"
 
 # ------------------------------------------------------------------ ranking
 # priority = hours waiting x risk weight
@@ -85,3 +88,30 @@ ranking:
 #   labels: [bug, hotfix, regression, revert]
 #   maxFixPrs: 50          # per repo per run
 #   maxFilesPerFix: 10
+
+# ------------------------------------------------------------------- digest
+# A daily message to your notifiers: PRs waiting past the SLA, PRs merged with open high-severity
+# findings, new escapes, and one line per AI reviewer. Preview it on the Plugins page.
+# digest:
+#   enabled: true
+#   cron: "0 30 9 * * MON-FRI"     # second minute hour day month weekday, server time zone
+#   slaHours: 24
+#   notifiers: [team-slack]        # omit = all notifiers
+#   dashboardUrl: http://localhost:8080
+
+# -------------------------------------------------------------------- gates
+# Posts a commit status on each open PR: failure while trusted AI reviewers have open high-severity findings.
+# A reviewer is trusted only if >= minFixRate% of its closed findings were fixed in the last 90 days
+# (and it has at least 10 closed findings), so a noisy bot can never block merges.
+# Starts in dry run: decisions show on the PR page but nothing is posted until you set dryRun: false.
+# gates:
+#   - id: review-gate
+#     type: github-status
+#     graphqlUrl: https://api.github.com/graphql
+#     auth: { type: token, token: "${GATE_TOKEN}" }   # fine-grained PAT with "Commit statuses: write"
+#     context: review-dashboard/ai-findings
+#     repos: ["<owner>/<repo>"]      # required; "*" = every synced repo
+#     severities: [CRITICAL, HIGH]
+#     minFixRate: 30
+#     dryRun: true
+#     dashboardUrl: http://localhost:8080

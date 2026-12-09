@@ -59,6 +59,37 @@ class ReviewLensConfigLoaderTest {
     }
 
     @Test
+    void readsGatesAndDigest() throws IOException {
+        Path file = write("""
+                sources:
+                  - { id: gh, type: github, auth: { type: token, token: "x" }, repos: [a/b] }
+                gates:
+                  - id: gate
+                    type: github-status
+                    auth: { type: token, token: ${GATE_TOKEN} }
+                    repos: [a/b]
+                    dryRun: false
+                digest: { enabled: true, slaHours: 8, notifiers: [slack] }
+                """);
+        ReviewLensConfig cfg = ReviewLensConfigLoader.load(file, new MockEnvironment().withProperty("GATE_TOKEN", "g"));
+        assertThat(cfg.gates()).singleElement().satisfies(g -> {
+            assertThat(g.type()).isEqualTo("github-status");
+            assertThat(g.section("auth").string("token")).isEqualTo("g");
+        });
+        assertThat(cfg.digest().enabled()).isTrue();
+        assertThat(cfg.digest().slaHours()).isEqualTo(8);
+        assertThat(cfg.digest().cron()).isEqualTo("0 30 9 * * MON-FRI");
+        assertThat(cfg.digest().notifiers()).containsExactly("slack");
+
+        ReviewLensConfig none = ReviewLensConfigLoader.load(write("""
+                sources:
+                  - { id: gh, type: github, auth: { type: token, token: "x" }, repos: [a/b] }
+                """), new MockEnvironment());
+        assertThat(none.gates()).isEmpty();
+        assertThat(none.digest().enabled()).isFalse();
+    }
+
+    @Test
     void unquotedPlaceholderInsideBracesIsAccepted() throws IOException {
         Path file = write("""
                 sources:

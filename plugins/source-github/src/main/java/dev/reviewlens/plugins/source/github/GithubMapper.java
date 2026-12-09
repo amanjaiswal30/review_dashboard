@@ -53,7 +53,13 @@ final class GithubMapper {
                 ci(pr),
                 reviewers(pr, author),
                 threads(pr),
-                annotations(pr));
+                annotations(pr),
+                headSha(pr));
+    }
+
+    private static String headSha(JsonNode pr) {
+        JsonNode commits = pr.path("commits").path("nodes");
+        return commits.isArray() && !commits.isEmpty() ? commits.get(0).path("commit").path("oid").asText(null) : null;
     }
 
     private static PrState state(String s) {

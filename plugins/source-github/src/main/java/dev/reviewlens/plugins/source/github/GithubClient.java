@@ -102,6 +102,25 @@ class GithubClient {
                 .build(), uri.toString());
     }
 
+    /** POST JSON on the REST API. Treats any 2xx as success. */
+    JsonNode restPost(String path, Map<String, ?> body) {
+        URI uri = URI.create(restBase + path);
+        String payload;
+        try {
+            payload = json.writeValueAsString(body);
+        } catch (IOException e) {
+            throw new GithubApiException("cannot encode request", false, e);
+        }
+        return execute(() -> HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofSeconds(30))
+                .header("Authorization", "bearer " + token)
+                .header("Accept", "application/vnd.github+json")
+                .header("Content-Type", "application/json")
+                .header("User-Agent", "review-dashboard")
+                .POST(HttpRequest.BodyPublishers.ofString(payload))
+                .build(), uri.toString());
+    }
+
     private JsonNode execute(java.util.function.Supplier<HttpRequest> request, String target) {
         paceForRateLimit();
         GithubApiException last = null;
@@ -128,10 +147,11 @@ class GithubClient {
                     sleeper.sleep(Duration.ofSeconds(2L * attempt));
                     continue;
                 }
-                if (status != 200) {
+                if (status / 100 != 2) {
                     throw new GithubApiException("HTTP " + status + " from " + target + ": " + abbreviate(response.body()), false);
                 }
-                return json.readTree(response.body());
+                String text = response.body();
+                return text == null || text.isBlank() ? json.createObjectNode() : json.readTree(text);
             } catch (IOException e) {
                 last = new GithubApiException("I/O error calling " + target + ": " + e.getMessage(), true, e);
             } catch (InterruptedException e) {

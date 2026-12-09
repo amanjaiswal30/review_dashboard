@@ -64,7 +64,8 @@ public class ApiController {
                 "availableTypes", Map.of(
                         "sources", registry.availableTypes(SourceConnector.class),
                         "reviewers", registry.availableTypes(ReviewerAdapter.class),
-                        "notifiers", registry.availableTypes(Notifier.class)));
+                        "notifiers", registry.availableTypes(Notifier.class),
+                        "gates", registry.availableTypes(dev.reviewlens.core.port.Gate.class)));
     }
 
     /** Re-runs every plugin self-check now. */

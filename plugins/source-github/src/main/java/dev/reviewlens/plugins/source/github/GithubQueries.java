@@ -68,8 +68,7 @@ final class GithubQueries {
                   annotations(first: 20) { nodes { path annotationLevel title message location { start { line } } } }
                 } } } }
                 """ : "";
-        String commitBlock = (ci + annotations).isBlank() ? "" :
-                "commits(last: 1) { nodes { commit { " + ci + " " + annotations + " } } }";
+        String commitBlock = "commits(last: 1) { nodes { commit { oid " + ci + " " + annotations + " } } }";
         return """
                 query($ids: [ID!]!) {
                   rateLimit { limit remaining resetAt }

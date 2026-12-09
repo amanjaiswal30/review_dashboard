@@ -122,6 +122,32 @@ reviewers:
 
 Cost is pro-rated to the window (30-day month); useful = fixed + escaped.
 
+## Notifications and the merge gate
+
+**Digest.** A daily message, sent through any notifier (`slack-webhook`, `teams-webhook`, a generic `webhook`, or `log`):
+
+- PRs waiting longer than the review SLA for a first human review
+- PRs merged in the last day with open or ignored high-severity AI findings
+- New escapes
+- One line per AI reviewer: findings, % fixed, % dismissed, escapes
+
+Preview it, or send it now, from the **Plugins** page (`GET /api/digest/preview`, `POST /api/digest/send`). Set `digest.enabled: true` to schedule it.
+
+**Merge gate.** A gate plugin (`github-status`) posts a commit status on each open PR's head commit. The status is:
+
+- **failure** while a *trusted* AI reviewer has open findings of the blocking severities
+- **success** otherwise
+
+A reviewer is trusted only when, over the last 90 days, at least `minFixRate`% of its closed findings were fixed, with at least 10 closed. That is the point of the outcome data: a bot whose comments get ignored can't block anyone, and one that is usually right can.
+
+Safety defaults:
+
+- `repos` is required, so the gate is opt-in per repository.
+- `dryRun` is on: decisions are stored and shown on the PR page, but nothing is posted.
+- A status is only re-posted when the decision or the head commit changes.
+
+To enforce it, turn dry run off, then add the context (`review-dashboard/ai-findings`) as a required status check in the branch protection rules. The gate's token needs **Commit statuses: write** on those repos. To unblock a PR, people fix the code, reply with a dismiss phrase, or resolve the thread, exactly as they would anyway.
+
 ## Plugging in an AI reviewer
 
 Most AI review tools either post inline review comments or publish check-run annotations.
@@ -192,9 +218,8 @@ Weights live under `ranking:` in the config.
 
 ## Roadmap
 
-Slack and Teams notifiers, merge
-gates via check runs, review analytics trends, webhook mode, GitLab/Bitbucket/Azure DevOps sources,
-and replay evaluation of AI reviewers against past bugs.
+Replay evaluation of AI reviewers against past bugs (next), review analytics trends, webhook mode,
+GitLab/Bitbucket/Azure DevOps sources, and a check-run gate with per-finding annotations.
 
 ## License
 

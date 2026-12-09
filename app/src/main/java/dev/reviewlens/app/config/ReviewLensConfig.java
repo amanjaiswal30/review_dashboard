@@ -16,5 +16,7 @@ public record ReviewLensConfig(
         List<PluginConfig> notifiers,
         RankingWeights ranking,
         List<String> dismissPhrases,
-        EscapeSettings escapes) {
+        EscapeSettings escapes,
+        List<PluginConfig> gates,
+        DigestSettings digest) {
 }

@@ -1,1 +1,2 @@
 dev.reviewlens.plugins.source.github.GithubSourceFactory
+dev.reviewlens.plugins.source.github.GithubStatusGateFactory

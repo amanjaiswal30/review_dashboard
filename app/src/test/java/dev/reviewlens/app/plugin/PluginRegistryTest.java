@@ -24,7 +24,8 @@ class PluginRegistryTest {
         PluginConfig log = new PluginConfig(Map.of("id", "console", "type", "log"));
         return new ReviewLensConfig(Path.of("x"), Duration.ofMinutes(1), 90, List.of(source), reviewers,
                 List.of(log), RankingWeights.defaults(), List.of(),
-                dev.reviewlens.app.config.EscapeSettings.defaults());
+                dev.reviewlens.app.config.EscapeSettings.defaults(), List.of(),
+                dev.reviewlens.app.config.DigestSettings.defaults());
     }
 
     @Test

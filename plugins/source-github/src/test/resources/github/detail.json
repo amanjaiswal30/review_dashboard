@@ -217,7 +217,8 @@
            }
           }
          ]
-        }
+        },
+        "oid": "head222"
        }
       }
      ]
@@ -257,7 +258,8 @@
         "statusCheckRollup": null,
         "checkSuites": {
          "nodes": []
-        }
+        },
+        "oid": "head111"
        }
       }
      ]

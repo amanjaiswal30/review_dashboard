@@ -62,9 +62,21 @@ export interface CheckResult {
 }
 export interface PluginsResponse {
   configured: CheckResult[];
-  availableTypes: { sources: string[]; reviewers: string[]; notifiers: string[] };
+  availableTypes: { sources: string[]; reviewers: string[]; notifiers: string[]; gates?: string[] };
 }
 export interface SourceStatus { sourceId: string; lastStartedAt: string | null; lastFinishedAt: string | null; prsSynced: number; findingsSeen: number; lastError: string | null; }
+
+export interface GateDecisionRow {
+  gateId: string; prId: number; headSha: string | null; state: "SUCCESS" | "FAILURE" | "PENDING";
+  description: string; decidedAt: string | null; published: boolean; error: string | null;
+}
+export interface GatePolicy { gateId: string; repos: string[]; severities: string[]; minFixRate: number; dryRun: boolean; dashboardUrl: string | null; }
+export interface DigestItem { repo: string; number: number; title: string; url: string; detail: string; }
+export interface Digest {
+  generatedAt: string; slaHours: number; waiting: DigestItem[]; mergedWithFindings: DigestItem[]; escapes: DigestItem[];
+  scorecard: string[]; subject: string; text: string; link: string | null;
+}
+export interface DigestPreview { digest: Digest; settings: { enabled: boolean; cron: string; slaHours: number; notifiers: string[] }; }
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path, { headers: { Accept: "application/json" } });
@@ -93,6 +105,10 @@ export const api = {
     get<Comparison>(`/api/reviewers/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}&days=${days}`),
   escapes: (days: number) => get<EscapeRow[]>(`/api/escapes?days=${days}`),
   runEscapes: () => post<{ status: string }>("/api/escapes/run"),
+  gates: () => get<Record<string, GatePolicy>>("/api/gates"),
+  prGates: (id: string) => get<GateDecisionRow[]>(`/api/prs/${id}/gates`),
+  digestPreview: () => get<DigestPreview>("/api/digest/preview"),
+  sendDigest: () => post<Record<string, string>>("/api/digest/send"),
   scorecard: (days: number) => get<ReviewerScore[]>(`/api/reviewers?days=${days}`),
   breakdown: (id: string, by: "severity" | "category", days: number) =>
     get<OutcomeCounts[]>(`/api/reviewers/${encodeURIComponent(id)}/breakdown?by=${by}&days=${days}`),

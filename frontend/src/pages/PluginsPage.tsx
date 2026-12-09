@@ -6,6 +6,8 @@ export default function PluginsPage() {
   const plugins = useQuery({ queryKey: ["plugins"], queryFn: api.plugins });
   const sync = useQuery({ queryKey: ["sync"], queryFn: api.syncStatus, refetchInterval: 10_000 });
   const recheck = useMutation({ mutationFn: api.recheck, onSuccess: () => qc.invalidateQueries({ queryKey: ["plugins"] }) });
+  const digest = useQuery({ queryKey: ["digest"], queryFn: api.digestPreview });
+  const sendDigest = useMutation({ mutationFn: api.sendDigest });
   const syncNow = useMutation({ mutationFn: api.syncNow, onSuccess: () => qc.invalidateQueries({ queryKey: ["sync"] }) });
 
   return (
@@ -62,12 +64,38 @@ export default function PluginsPage() {
         </div>
       </section>
 
+      {digest.data && (
+        <section className="card">
+          <div className="row-between">
+            <h2>Daily digest</h2>
+            <button onClick={() => sendDigest.mutate()} disabled={sendDigest.isPending}>
+              {sendDigest.isPending ? "Sending…" : "Send now"}
+            </button>
+          </div>
+          <p className="muted small">
+            {digest.data.settings.enabled
+              ? `Scheduled: ${digest.data.settings.cron} (server time) to ${digest.data.settings.notifiers.length ? digest.data.settings.notifiers.join(", ") : "all notifiers"}.`
+              : "Not scheduled. Set digest.enabled: true in the config to send it automatically."}{" "}
+            Review SLA {digest.data.settings.slaHours}h.
+          </p>
+          {sendDigest.data && (
+            <p className="small">{Object.entries(sendDigest.data).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
+          )}
+          {sendDigest.error && <p className="error small">{String(sendDigest.error)}</p>}
+          <p><strong>{digest.data.digest.subject}</strong></p>
+          <pre className="digest">{digest.data.digest.text || "Nothing to report right now."}</pre>
+        </section>
+      )}
+
       {plugins.data && (
         <section className="card">
           <h2>Available plugin types</h2>
           <p><span className="muted">Code hosts:</span> {plugins.data.availableTypes.sources.join(", ")}</p>
           <p><span className="muted">AI reviewers:</span> {plugins.data.availableTypes.reviewers.join(", ")}</p>
           <p><span className="muted">Notifiers:</span> {plugins.data.availableTypes.notifiers.join(", ")}</p>
+          {plugins.data.availableTypes.gates && (
+            <p><span className="muted">Merge gates:</span> {plugins.data.availableTypes.gates.join(", ")}</p>
+          )}
         </section>
       )}
     </>

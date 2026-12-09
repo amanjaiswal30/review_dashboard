@@ -1,0 +1,3 @@
+dev.reviewlens.plugins.notifier.webhook.WebhookNotifierFactory
+dev.reviewlens.plugins.notifier.webhook.WebhookNotifierFactory$Slack
+dev.reviewlens.plugins.notifier.webhook.WebhookNotifierFactory$Teams

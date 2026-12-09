@@ -72,6 +72,7 @@ class GithubSourceTest {
         assertThat(pr.readyAt()).isEqualTo(Instant.parse("2026-03-01T09:00:00Z"));
         assertThat(pr.additions()).isEqualTo(842);
         assertThat(pr.ci()).isEqualTo(CiState.FAILURE);
+        assertThat(pr.headSha()).isEqualTo("head222");
     }
 
     @Test
