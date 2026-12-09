@@ -8,6 +8,7 @@ import org.springframework.core.env.Environment;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
+import org.yaml.snakeyaml.error.YAMLException;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -45,6 +46,9 @@ public class ReviewLensConfigLoader {
             root = loaded == null ? Map.of() : asMap(loaded, "root");
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read " + file + ": " + e.getMessage(), e);
+        } catch (YAMLException e) {
+            throw new IllegalStateException(file + " is not valid YAML. Tip: a ${VAR} placeholder inside "
+                    + "{ ... } on one line must be quoted, e.g. token: \"${SOURCE_TOKEN}\". Parser said: " + e.getMessage(), e);
         }
         @SuppressWarnings("unchecked")
         Map<String, Object> resolved = (Map<String, Object>) resolve(root, env);

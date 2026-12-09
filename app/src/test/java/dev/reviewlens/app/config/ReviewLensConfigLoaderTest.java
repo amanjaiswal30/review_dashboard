@@ -39,7 +39,7 @@ class ReviewLensConfigLoaderTest {
                 sources:
                   - id: gh
                     type: github
-                    auth: { type: token, token: ${TOKEN} }
+                    auth: { type: token, token: "${TOKEN}" }
                     repos: [a/b, c/d]
                 reviewers:
                   - id: bot
@@ -56,6 +56,17 @@ class ReviewLensConfigLoaderTest {
         assertThat(cfg.reviewers().get(0).stringMap("severity").keySet()).containsExactly("CRITICAL", "HIGH", "LOW");
         assertThat(cfg.ranking().weightHigh()).isEqualTo(5.0);
         assertThat(cfg.ranking().weightCritical()).isEqualTo(3.0);
+    }
+
+    @Test
+    void unquotedPlaceholderInsideBracesGivesAHelpfulError() throws IOException {
+        Path file = write("""
+                sources:
+                  - { id: gh, type: github, auth: { token: ${TOKEN} }, repos: [a/b] }
+                """);
+        assertThatThrownBy(() -> ReviewLensConfigLoader.load(file, new MockEnvironment()))
+                .hasMessageContaining("is not valid YAML")
+                .hasMessageContaining("must be quoted");
     }
 
     @Test

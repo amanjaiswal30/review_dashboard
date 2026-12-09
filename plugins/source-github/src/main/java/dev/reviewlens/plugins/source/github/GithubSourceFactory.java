@@ -16,7 +16,7 @@ import java.util.List;
  * - id: my-github
  *   type: github
  *   graphqlUrl: https://api.github.com/graphql      # GHES: https://HOST/api/graphql
- *   auth: { type: token, token: ${SOURCE_TOKEN} }
+ *   auth: { type: token, token: "${SOURCE_TOKEN}" }   # quotes needed inside { }
  *   repos: [owner/repo-a, owner/repo-b]
  *   botLogins: [some-service-user]                  # optional: users to treat as bots
  *   timeout: 30s                                    # optional
