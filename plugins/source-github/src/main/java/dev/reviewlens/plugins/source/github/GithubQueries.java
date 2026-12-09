@@ -56,8 +56,10 @@ final class GithubQueries {
                       }
                       reviews(first: 50) { nodes { author { login __typename } state submittedAt } }
                       reviewThreads(first: 50) {
-                        nodes { id isResolved path line
-                          comments(first: 1) { nodes { id body url createdAt author { login __typename } } }
+                        nodes { id isResolved isOutdated path line
+                          comments(first: 20) { nodes { id body url createdAt author { login __typename }
+                            thumbsUp: reactions(content: THUMBS_UP) { totalCount }
+                            thumbsDown: reactions(content: THUMBS_DOWN) { totalCount } } }
                         }
                       }
                       %s

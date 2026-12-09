@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { api, FindingView, when } from "../api";
+import { api, FindingView, OUTCOME_HELP, when } from "../api";
 
 export default function PrPage() {
   const { id = "" } = useParams();
@@ -35,14 +35,15 @@ export default function PrPage() {
           {byReviewer.size === 0 && <p className="muted">No AI reviewer findings on this PR.</p>}
           {[...byReviewer.entries()].map(([reviewer, findings]) => (
             <div key={reviewer} className="reviewer-group">
-              <h3>{reviewer} <span className="muted small">{findings.filter((f) => !f.resolved).length} open of {findings.length}</span></h3>
+              <h3><Link to={`/reviewers/${encodeURIComponent(reviewer)}`}>{reviewer}</Link> <span className="muted small">{findings.filter((f) => f.outcome === "OPEN").length} open of {findings.length}</span></h3>
               <ul className="findings">
                 {findings.map((f) => (
-                  <li key={f.id} className={f.resolved ? "resolved" : ""}>
+                  <li key={f.id} className={f.outcome === "OPEN" ? "" : "resolved"}>
                     <span className={`pill sev-${f.severity.toLowerCase()}`}>{f.severity}</span>
+                    <span className={`pill out-${f.outcome.toLowerCase()}`} title={OUTCOME_HELP[f.outcome]}>{f.outcome}</span>
                     <span className="chip">{f.category}</span>
                     <a href={f.url} target="_blank" rel="noreferrer">{f.summary}</a>
-                    <div className="mono muted small">{f.path ?? "(PR-level)"}{f.line ? `:${f.line}` : ""}{f.resolved ? " · resolved" : ""}</div>
+                    <div className="mono muted small">{f.path ?? "(PR-level)"}{f.line ? `:${f.line}` : ""}</div>
                   </li>
                 ))}
               </ul>

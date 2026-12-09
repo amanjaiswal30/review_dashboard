@@ -58,6 +58,26 @@ public final class TestSnapshots {
         return this;
     }
 
+    /**
+     * Adds a thread with full detail. Each reply is written "author|text"; authors ending in [bot] are bots.
+     */
+    public TestSnapshots threadFull(String id, String commenter, String body, boolean resolved, boolean outdated,
+                                    int thumbsUp, int thumbsDown, String... replies) {
+        List<Comment> comments = new ArrayList<>();
+        Instant t = T0.plusSeconds(60L * threads.size());
+        comments.add(new Comment("c-" + id, commenter, commenter.endsWith("[bot]"), body,
+                "https://example.test/pr/" + number + "#c-" + id, t, thumbsUp, thumbsDown));
+        int i = 1;
+        for (String reply : replies) {
+            String[] parts = reply.split("\\|", 2);
+            comments.add(new Comment("c-" + id + "-r" + i, parts[0], parts[0].endsWith("[bot]"), parts[1],
+                    "https://example.test/pr/" + number + "#c-" + id + "-r" + i, t.plusSeconds(10L * i), 0, 0));
+            i++;
+        }
+        threads.add(new ReviewThread("t-" + id, "src/File" + id + ".java", 10, resolved, outdated, comments));
+        return this;
+    }
+
     public TestSnapshots annotation(String checkName, String level, String path, Integer line, String title, String message) {
         annotations.add(new Annotation(checkName, path, line, level, title, message));
         return this;

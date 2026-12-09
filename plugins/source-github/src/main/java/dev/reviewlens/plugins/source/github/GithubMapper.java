@@ -136,13 +136,16 @@ final class GithubMapper {
                         "Bot".equals(who.path("__typename").asText()),
                         c.path("body").asText(""),
                         c.path("url").asText(null),
-                        instant(c.path("createdAt"))));
+                        instant(c.path("createdAt")),
+                        c.path("thumbsUp").path("totalCount").asInt(0),
+                        c.path("thumbsDown").path("totalCount").asInt(0)));
             }
             out.add(new ReviewThread(
                     t.path("id").asText(),
                     t.path("path").asText(null),
                     t.hasNonNull("line") ? t.get("line").asInt() : null,
                     t.path("isResolved").asBoolean(false),
+                    t.path("isOutdated").asBoolean(false),
                     comments));
         }
         return out;

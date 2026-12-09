@@ -16,7 +16,8 @@ public final class QueueView {
                             List<String> requestedReviewers, Map<String, Long> openFindingsByReviewer) {}
 
     public record FindingView(long id, String reviewerId, String severity, String category, String summary,
-                              String path, Integer line, String url, boolean resolved, Instant createdAt) {}
+                              String path, Integer line, String url, boolean resolved, Instant createdAt,
+                              String outcome) {}
 
     public record ReviewerView(String login, boolean requested, String state, Instant respondedAt) {}
 

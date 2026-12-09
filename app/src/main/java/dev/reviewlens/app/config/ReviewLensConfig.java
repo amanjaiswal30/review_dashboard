@@ -14,5 +14,6 @@ public record ReviewLensConfig(
         List<PluginConfig> sources,
         List<PluginConfig> reviewers,
         List<PluginConfig> notifiers,
-        RankingWeights ranking) {
+        RankingWeights ranking,
+        List<String> dismissPhrases) {
 }

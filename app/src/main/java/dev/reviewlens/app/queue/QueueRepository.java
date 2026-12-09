@@ -148,7 +148,7 @@ public class QueueRepository {
                 .query((rs, n) -> new FindingView(rs.getLong("id"), rs.getString("reviewer_id"), rs.getString("severity"),
                         rs.getString("category"), rs.getString("summary"), rs.getString("path"),
                         (Integer) rs.getObject("line"), rs.getString("url"), rs.getBoolean("is_resolved"),
-                        instant(rs, "created_at")))
+                        instant(rs, "created_at"), rs.getString("outcome")))
                 .list();
         PrDetail h = head.get();
         return Optional.of(new PrDetail(h.id(), h.source(), h.repo(), h.number(), h.title(), h.url(), h.author(),

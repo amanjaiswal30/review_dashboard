@@ -75,7 +75,8 @@ public class ReviewLensConfigLoader {
                 sources,
                 plugins(resolved, "reviewers"),
                 plugins(resolved, "notifiers"),
-                ranking);
+                ranking,
+                new PluginConfig(withIdentity(section(resolved, "outcomes"), "outcomes")).stringList("dismissPhrases"));
     }
 
     /**

@@ -55,6 +55,36 @@ Create a fine-grained token (or a classic token with `repo` read scope) with rea
 | Enterprise Cloud with data residency (GHE.com) | `https://api.<subdomain>.ghe.com/graphql` |
 | Enterprise Server | `https://<host>/api/graphql` |
 
+## AI reviewer scorecard (outcome tracking)
+
+For every finding from every configured AI reviewer, the dashboard decides what happened to it,
+using only the normalised data, so it works the same for any reviewer:
+
+| Outcome | Rule |
+| --- | --- |
+| **FIXED** | The code the comment points at changed in a later commit (GitHub marks the thread *outdated*), or an annotation disappeared from the latest commit |
+| **DISMISSED** | A human replied with a dismissal phrase ("false positive", "won't fix", "by design", …) or the comment has more 👎 than 👍 |
+| **ACKNOWLEDGED** | Thread resolved without a code change or an objection |
+| **IGNORED** | PR merged while the finding was still open and untouched |
+| **ABANDONED** | PR closed without merging (excluded from rates) |
+| **OPEN** | Still open on an open PR |
+
+Precedence: DISMISSED > FIXED > ACKNOWLEDGED > PR state. Every outcome change is kept in
+`finding_event`, so history is never lost.
+
+The **AI reviewers** page shows, per reviewer and window (7/30/90 days): fix rate, noise rate,
+ignore rate, findings per 100 changed lines, and a breakdown by severity and category with example
+findings for each outcome. Rates are over closed findings and always shown with their counts.
+
+Dismissal phrases can be customised under `outcomes.dismissPhrases` in the config.
+
+**Known limits:** "outdated" also fires when nearby code is reformatted or moved, so FIXED can be
+slightly over-counted; a fix made in a different file than the comment points at shows as
+ACKNOWLEDGED (if resolved) or IGNORED (if merged). Treat rates as trends, and read the examples.
+
+API: `GET /api/reviewers?days=30`, `GET /api/reviewers/{id}/breakdown?by=severity|category`,
+`GET /api/reviewers/{id}/findings?outcome=FIXED`.
+
 ## Plugging in an AI reviewer
 
 Most AI review tools either post inline review comments or publish check-run annotations.
@@ -116,7 +146,7 @@ Weights live under `ranking:` in the config.
 
 ## Known limits (MVP)
 
-- Per PR, the GitHub plugin reads the first 50 review threads, 50 reviews and the annotations of
+- Per PR, the GitHub plugin reads the first 50 review threads (20 comments each), 50 reviews and the annotations of
   the latest commit (5 check suites × 10 runs × 20 annotations).
 - Polling only (default every 60 s). Webhooks are on the roadmap.
 - Bots that post as normal users (not GitHub Apps) count as human reviewers unless listed under
@@ -125,7 +155,8 @@ Weights live under `ranking:` in the config.
 
 ## Roadmap
 
-Outcome tracking per AI reviewer (fixed / dismissed / ignored), Slack and Teams notifiers, merge
+Escape detection (ignored or dismissed findings whose lines were later reverted or hotfixed),
+side-by-side reviewer comparison with cost per useful finding, Slack and Teams notifiers, merge
 gates via check runs, review analytics trends, webhook mode, GitLab/Bitbucket/Azure DevOps sources,
 and replay evaluation of AI reviewers against past bugs.
 

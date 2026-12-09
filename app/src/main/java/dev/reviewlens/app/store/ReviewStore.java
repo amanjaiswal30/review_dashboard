@@ -4,6 +4,7 @@ import dev.reviewlens.core.model.Finding;
 import dev.reviewlens.core.model.PullRequestSnapshot;
 import dev.reviewlens.core.model.RepoRef;
 import dev.reviewlens.core.model.ReviewerStatus;
+import dev.reviewlens.core.outcome.Outcome;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -103,22 +104,38 @@ public class ReviewStore {
         return prId;
     }
 
+    /** A finding together with the outcome the classifier assigned to it. */
+    public record ClassifiedFinding(Finding finding, Outcome outcome) {}
+
     /**
-     * Upserts one reviewer's findings for a PR. Findings of that reviewer that are no longer
-     * reported (e.g. an annotation gone on a new commit, or a regex change) are marked resolved.
+     * Upserts one reviewer's findings for a PR with their outcomes, recording every outcome change in
+     * {@code finding_event}. Findings of that reviewer that are no longer reported are marked resolved;
+     * threadless ones (e.g. annotations) that were still open become FIXED, since they disappeared.
      */
-    public void replaceFindings(long prId, String reviewerId, List<Finding> findings) {
-        for (Finding f : findings) {
+    public void replaceFindings(long prId, String reviewerId, List<ClassifiedFinding> findings) {
+        for (ClassifiedFinding cf : findings) {
+            Finding f = cf.finding();
             jdbc.sql("""
-                            insert into finding (pr_id, reviewer_id, external_id, thread_id, path, line, severity,
-                                category, summary, url, is_resolved, created_at)
-                            values (:prId, :reviewer, :externalId, :threadId, :path, :line, :severity,
-                                :category, :summary, :url, :resolved, :createdAt)
-                            on conflict (pr_id, reviewer_id, external_id) do update set
-                                thread_id = excluded.thread_id, path = excluded.path, line = excluded.line,
-                                severity = excluded.severity, category = excluded.category,
-                                summary = excluded.summary, url = excluded.url,
-                                is_resolved = excluded.is_resolved""")
+                            with old as (
+                                select id, outcome from finding
+                                where pr_id = :prId and reviewer_id = :reviewer and external_id = :externalId),
+                            up as (
+                                insert into finding (pr_id, reviewer_id, external_id, thread_id, path, line, severity,
+                                    category, summary, url, is_resolved, created_at, outcome, outcome_at)
+                                values (:prId, :reviewer, :externalId, :threadId, :path, :line, :severity,
+                                    :category, :summary, :url, :resolved, :createdAt, :outcome, now())
+                                on conflict (pr_id, reviewer_id, external_id) do update set
+                                    thread_id = excluded.thread_id, path = excluded.path, line = excluded.line,
+                                    severity = excluded.severity, category = excluded.category,
+                                    summary = excluded.summary, url = excluded.url,
+                                    is_resolved = excluded.is_resolved,
+                                    outcome_at = case when finding.outcome is distinct from excluded.outcome
+                                                      then now() else finding.outcome_at end,
+                                    outcome = excluded.outcome
+                                returning id, outcome)
+                            insert into finding_event (finding_id, outcome)
+                            select up.id, up.outcome from up left join old on old.id = up.id
+                            where old.id is null or old.outcome is distinct from up.outcome""")
                     .param("prId", prId)
                     .param("reviewer", reviewerId)
                     .param("externalId", f.externalId())
@@ -131,19 +148,26 @@ public class ReviewStore {
                     .param("url", f.url())
                     .param("resolved", f.resolved())
                     .param("createdAt", ts(f.createdAt()))
+                    .param("outcome", cf.outcome().name())
                     .update();
         }
-        List<String> current = findings.stream().map(Finding::externalId).toList();
-        if (current.isEmpty()) {
-            jdbc.sql("update finding set is_resolved = true where pr_id = :prId and reviewer_id = :reviewer and not is_resolved")
-                    .param("prId", prId).param("reviewer", reviewerId).update();
-        } else {
-            jdbc.sql("""
-                            update finding set is_resolved = true
-                            where pr_id = :prId and reviewer_id = :reviewer and not is_resolved
-                              and external_id not in (:current)""")
-                    .param("prId", prId).param("reviewer", reviewerId).param("current", current).update();
-        }
+        // external_id is never empty, so this placeholder keeps "not in (...)" valid when nothing is reported.
+        List<String> current = findings.isEmpty()
+                ? List.of("")
+                : findings.stream().map(cf -> cf.finding().externalId()).toList();
+        jdbc.sql("""
+                        with gone as (
+                            update finding set is_resolved = true, outcome = 'FIXED', outcome_at = now()
+                            where pr_id = :prId and reviewer_id = :reviewer and thread_id is null
+                              and outcome = 'OPEN' and external_id not in (:current)
+                            returning id)
+                        insert into finding_event (finding_id, outcome) select id, 'FIXED' from gone""")
+                .param("prId", prId).param("reviewer", reviewerId).param("current", current).update();
+        jdbc.sql("""
+                        update finding set is_resolved = true
+                        where pr_id = :prId and reviewer_id = :reviewer and not is_resolved
+                          and external_id not in (:current)""")
+                .param("prId", prId).param("reviewer", reviewerId).param("current", current).update();
     }
 
     static OffsetDateTime ts(Instant i) {

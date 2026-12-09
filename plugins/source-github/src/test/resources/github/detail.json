@@ -1,29 +1,268 @@
-{"data":{"rateLimit":{"limit":5000,"remaining":4980,"resetAt":"2030-01-01T00:00:00Z"},
- "nodes":[
-  {"id":"PR_2","number":2,"title":"Add rate-limit tiers","url":"https://github.example/acme/widgets/pull/2",
-   "isDraft":false,"state":"OPEN","createdAt":"2026-03-01T08:00:00Z","updatedAt":"2026-03-02T10:00:00Z",
-   "mergedAt":null,"closedAt":null,"additions":842,"deletions":120,"changedFiles":14,
-   "author":{"login":"rahul","__typename":"User"},
-   "timelineItems":{"nodes":[{"createdAt":"2026-03-01T09:00:00Z"}]},
-   "reviewRequests":{"nodes":[{"requestedReviewer":{"__typename":"User","login":"arjun"}},
-                              {"requestedReviewer":{"__typename":"Team"}}]},
-   "reviews":{"nodes":[
-     {"author":{"login":"review-bot","__typename":"Bot"},"state":"COMMENTED","submittedAt":"2026-03-01T09:05:00Z"},
-     {"author":{"login":"meera","__typename":"User"},"state":"COMMENTED","submittedAt":"2026-03-01T12:00:00Z"},
-     {"author":{"login":"meera","__typename":"User"},"state":"APPROVED","submittedAt":"2026-03-02T09:00:00Z"},
-     {"author":{"login":"rahul","__typename":"User"},"state":"COMMENTED","submittedAt":"2026-03-01T13:00:00Z"}]},
-   "reviewThreads":{"nodes":[
-     {"id":"RT_1","isResolved":false,"path":"src/RateLimitFilter.java","line":50,
-      "comments":{"nodes":[{"id":"RC_1","body":"**High** - possible race on buckets map","url":"https://github.example/acme/widgets/pull/2#discussion_r1",
-                            "createdAt":"2026-03-01T09:05:00Z","author":{"login":"review-bot","__typename":"Bot"}}]}},
-     {"id":"RT_2","isResolved":true,"path":"README.md","line":null,
-      "comments":{"nodes":[{"id":"RC_2","body":"typo","url":"https://github.example/acme/widgets/pull/2#discussion_r2",
-                            "createdAt":"2026-03-01T12:00:00Z","author":{"login":"meera","__typename":"User"}}]}}]},
-   "commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"FAILURE"},
-      "checkSuites":{"nodes":[{"checkRuns":{"nodes":[{"name":"AI Review","annotations":{"nodes":[
-        {"path":"src/Db.java","annotationLevel":"FAILURE","title":"SQL injection","message":"Concatenated input","location":{"start":{"line":10}}}]}}]}}]}}}]}},
-  {"id":"PR_1","number":1,"title":"Draft change","url":"https://github.example/acme/widgets/pull/1",
-   "isDraft":true,"state":"OPEN","createdAt":"2026-03-01T07:00:00Z","updatedAt":"2026-03-01T10:00:00Z",
-   "mergedAt":null,"closedAt":null,"additions":5,"deletions":1,"changedFiles":1,
-   "author":null,"timelineItems":{"nodes":[]},"reviewRequests":{"nodes":[]},"reviews":{"nodes":[]},
-   "reviewThreads":{"nodes":[]},"commits":{"nodes":[{"commit":{"statusCheckRollup":null,"checkSuites":{"nodes":[]}}}]}}]}}
+{
+ "data": {
+  "rateLimit": {
+   "limit": 5000,
+   "remaining": 4980,
+   "resetAt": "2030-01-01T00:00:00Z"
+  },
+  "nodes": [
+   {
+    "id": "PR_2",
+    "number": 2,
+    "title": "Add rate-limit tiers",
+    "url": "https://github.example/acme/widgets/pull/2",
+    "isDraft": false,
+    "state": "OPEN",
+    "createdAt": "2026-03-01T08:00:00Z",
+    "updatedAt": "2026-03-02T10:00:00Z",
+    "mergedAt": null,
+    "closedAt": null,
+    "additions": 842,
+    "deletions": 120,
+    "changedFiles": 14,
+    "author": {
+     "login": "rahul",
+     "__typename": "User"
+    },
+    "timelineItems": {
+     "nodes": [
+      {
+       "createdAt": "2026-03-01T09:00:00Z"
+      }
+     ]
+    },
+    "reviewRequests": {
+     "nodes": [
+      {
+       "requestedReviewer": {
+        "__typename": "User",
+        "login": "arjun"
+       }
+      },
+      {
+       "requestedReviewer": {
+        "__typename": "Team"
+       }
+      }
+     ]
+    },
+    "reviews": {
+     "nodes": [
+      {
+       "author": {
+        "login": "review-bot",
+        "__typename": "Bot"
+       },
+       "state": "COMMENTED",
+       "submittedAt": "2026-03-01T09:05:00Z"
+      },
+      {
+       "author": {
+        "login": "meera",
+        "__typename": "User"
+       },
+       "state": "COMMENTED",
+       "submittedAt": "2026-03-01T12:00:00Z"
+      },
+      {
+       "author": {
+        "login": "meera",
+        "__typename": "User"
+       },
+       "state": "APPROVED",
+       "submittedAt": "2026-03-02T09:00:00Z"
+      },
+      {
+       "author": {
+        "login": "rahul",
+        "__typename": "User"
+       },
+       "state": "COMMENTED",
+       "submittedAt": "2026-03-01T13:00:00Z"
+      }
+     ]
+    },
+    "reviewThreads": {
+     "nodes": [
+      {
+       "id": "RT_1",
+       "isResolved": false,
+       "path": "src/RateLimitFilter.java",
+       "line": 50,
+       "comments": {
+        "nodes": [
+         {
+          "id": "RC_1",
+          "body": "**High** - possible race on buckets map",
+          "url": "https://github.example/acme/widgets/pull/2#discussion_r1",
+          "createdAt": "2026-03-01T09:05:00Z",
+          "author": {
+           "login": "review-bot",
+           "__typename": "Bot"
+          },
+          "thumbsUp": {
+           "totalCount": 0
+          },
+          "thumbsDown": {
+           "totalCount": 0
+          }
+         }
+        ]
+       },
+       "isOutdated": true
+      },
+      {
+       "id": "RT_2",
+       "isResolved": true,
+       "path": "README.md",
+       "line": null,
+       "comments": {
+        "nodes": [
+         {
+          "id": "RC_2",
+          "body": "typo",
+          "url": "https://github.example/acme/widgets/pull/2#discussion_r2",
+          "createdAt": "2026-03-01T12:00:00Z",
+          "author": {
+           "login": "meera",
+           "__typename": "User"
+          },
+          "thumbsUp": {
+           "totalCount": 0
+          },
+          "thumbsDown": {
+           "totalCount": 0
+          }
+         }
+        ]
+       },
+       "isOutdated": false
+      },
+      {
+       "id": "RT_3",
+       "isResolved": true,
+       "isOutdated": false,
+       "path": "src/Config.java",
+       "line": 12,
+       "comments": {
+        "nodes": [
+         {
+          "id": "RC_3",
+          "body": "_Minor_: consider a constant",
+          "url": "https://github.example/acme/widgets/pull/2#discussion_r3",
+          "createdAt": "2026-03-01T09:06:00Z",
+          "author": {
+           "login": "review-bot",
+           "__typename": "Bot"
+          },
+          "thumbsUp": {
+           "totalCount": 0
+          },
+          "thumbsDown": {
+           "totalCount": 1
+          }
+         },
+         {
+          "id": "RC_4",
+          "body": "This is intended, the value comes from config.",
+          "url": "https://github.example/acme/widgets/pull/2#discussion_r4",
+          "createdAt": "2026-03-01T12:30:00Z",
+          "author": {
+           "login": "rahul",
+           "__typename": "User"
+          },
+          "thumbsUp": {
+           "totalCount": 0
+          },
+          "thumbsDown": {
+           "totalCount": 0
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "statusCheckRollup": {
+         "state": "FAILURE"
+        },
+        "checkSuites": {
+         "nodes": [
+          {
+           "checkRuns": {
+            "nodes": [
+             {
+              "name": "AI Review",
+              "annotations": {
+               "nodes": [
+                {
+                 "path": "src/Db.java",
+                 "annotationLevel": "FAILURE",
+                 "title": "SQL injection",
+                 "message": "Concatenated input",
+                 "location": {
+                  "start": {
+                   "line": 10
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "PR_1",
+    "number": 1,
+    "title": "Draft change",
+    "url": "https://github.example/acme/widgets/pull/1",
+    "isDraft": true,
+    "state": "OPEN",
+    "createdAt": "2026-03-01T07:00:00Z",
+    "updatedAt": "2026-03-01T10:00:00Z",
+    "mergedAt": null,
+    "closedAt": null,
+    "additions": 5,
+    "deletions": 1,
+    "changedFiles": 1,
+    "author": null,
+    "timelineItems": {
+     "nodes": []
+    },
+    "reviewRequests": {
+     "nodes": []
+    },
+    "reviews": {
+     "nodes": []
+    },
+    "reviewThreads": {
+     "nodes": []
+    },
+    "commits": {
+     "nodes": [
+      {
+       "commit": {
+        "statusCheckRollup": null,
+        "checkSuites": {
+         "nodes": []
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

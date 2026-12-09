@@ -10,6 +10,22 @@ export interface QueueItem {
 export interface FindingView {
   id: number; reviewerId: string; severity: string; category: string; summary: string;
   path: string | null; line: number | null; url: string; resolved: boolean; createdAt: string | null;
+  outcome: Outcome;
+}
+
+export type Outcome = "OPEN" | "FIXED" | "DISMISSED" | "ACKNOWLEDGED" | "IGNORED" | "ABANDONED";
+
+export interface OutcomeCounts {
+  key: string; total: number; open: number; fixed: number; dismissed: number; acknowledged: number;
+  ignored: number; abandoned: number; closed: number;
+  fixRate: number | null; noiseRate: number | null; ignoreRate: number | null; acknowledgedRate: number | null;
+  lowSample: boolean;
+}
+export interface ReviewerScore { reviewerId: string; counts: OutcomeCounts; prs: number; changedLines: number; findingsPer100Lines: number | null; }
+export interface ExampleFinding {
+  id: number; reviewerId: string; outcome: Outcome; severity: string; category: string; summary: string;
+  path: string | null; line: number | null; url: string; outcomeAt: string | null;
+  prId: number; repo: string; prNumber: number; prTitle: string;
 }
 
 export interface ReviewerView { login: string; requested: boolean; state: string | null; respondedAt: string | null; }
@@ -57,6 +73,11 @@ export const api = {
   recheck: () => post<CheckResult[]>("/api/plugins/check"),
   syncStatus: () => get<SourceStatus[]>("/api/sync/status"),
   syncNow: () => post<{ status: string }>("/api/sync"),
+  scorecard: (days: number) => get<ReviewerScore[]>(`/api/reviewers?days=${days}`),
+  breakdown: (id: string, by: "severity" | "category", days: number) =>
+    get<OutcomeCounts[]>(`/api/reviewers/${encodeURIComponent(id)}/breakdown?by=${by}&days=${days}`),
+  examples: (id: string, outcome: string, days: number) =>
+    get<ExampleFinding[]>(`/api/reviewers/${encodeURIComponent(id)}/findings?days=${days}&limit=50${outcome ? `&outcome=${outcome}` : ""}`),
 };
 
 export function hours(h: number | null | undefined): string {
@@ -69,3 +90,16 @@ export function hours(h: number | null | undefined): string {
 export function when(iso: string | null | undefined): string {
   return iso ? new Date(iso).toLocaleString() : "–";
 }
+
+export function pct(v: number | null | undefined): string {
+  return v == null ? "–" : `${v}%`;
+}
+
+export const OUTCOME_HELP: Record<Outcome, string> = {
+  OPEN: "Still open on an open PR",
+  FIXED: "The flagged code changed after the comment",
+  DISMISSED: "A human rejected it (disagreeing reply or 👎)",
+  ACKNOWLEDGED: "Resolved without a code change",
+  IGNORED: "PR merged with the finding untouched",
+  ABANDONED: "PR closed without merging (not counted)",
+};

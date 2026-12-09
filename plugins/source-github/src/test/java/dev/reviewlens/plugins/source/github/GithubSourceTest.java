@@ -85,10 +85,16 @@ class GithubSourceTest {
     @Test
     void mapsThreadsAndAnnotations() {
         PullRequestSnapshot pr = fetch().get(0);
-        assertThat(pr.threads()).hasSize(2);
+        assertThat(pr.threads()).hasSize(3);
         assertThat(pr.threads().get(0).firstComment().author()).isEqualTo("review-bot");
         assertThat(pr.threads().get(0).firstComment().authorIsBot()).isTrue();
+        assertThat(pr.threads().get(0).outdated()).isTrue();
         assertThat(pr.threads().get(1).line()).isNull();
+        assertThat(pr.threads().get(1).outdated()).isFalse();
+        // replies and reactions
+        assertThat(pr.threads().get(2).replies()).singleElement()
+                .satisfies(r -> assertThat(r.author()).isEqualTo("rahul"));
+        assertThat(pr.threads().get(2).firstComment().thumbsDown()).isEqualTo(1);
         assertThat(pr.annotations()).singleElement()
                 .satisfies(a -> {
                     assertThat(a.checkName()).isEqualTo("AI Review");

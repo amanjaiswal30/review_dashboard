@@ -5,6 +5,7 @@ import dev.reviewlens.app.plugin.PluginRegistry;
 import dev.reviewlens.app.store.ReviewStore;
 import dev.reviewlens.core.model.PullRequestSnapshot;
 import dev.reviewlens.core.model.RepoRef;
+import dev.reviewlens.core.outcome.OutcomeClassifier;
 import dev.reviewlens.core.port.ReviewerAdapter;
 import dev.reviewlens.core.port.SourceConnector;
 import org.slf4j.Logger;
@@ -42,6 +43,7 @@ public class SyncEngine implements SchedulingConfigurer {
     private final TransactionTemplate tx;
     private final CacheManager caches;
     private final ReviewLensConfig config;
+    private final OutcomeClassifier classifier;
     private final Map<String, SourceStatus> status = new ConcurrentHashMap<>();
     private final java.util.concurrent.locks.ReentrantLock running = new java.util.concurrent.locks.ReentrantLock();
 
@@ -55,6 +57,7 @@ public class SyncEngine implements SchedulingConfigurer {
         this.tx = tx;
         this.caches = caches;
         this.config = config;
+        this.classifier = new OutcomeClassifier(config.dismissPhrases());
     }
 
     @Override
@@ -146,9 +149,11 @@ public class SyncEngine implements SchedulingConfigurer {
                     long prId = store.upsertPullRequest(repoId, pr);
                     int n = 0;
                     for (ReviewerAdapter reviewer : registry.reviewers()) {
-                        var found = reviewer.extract(pr);
-                        store.replaceFindings(prId, reviewer.id(), found);
-                        n += found.size();
+                        List<ReviewStore.ClassifiedFinding> classified = reviewer.extract(pr).stream()
+                                .map(f -> new ReviewStore.ClassifiedFinding(f, classifier.classify(pr, f)))
+                                .toList();
+                        store.replaceFindings(prId, reviewer.id(), classified);
+                        n += classified.size();
                     }
                     return n;
                 });

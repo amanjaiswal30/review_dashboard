@@ -23,7 +23,7 @@ class PluginRegistryTest {
                 "auth", Map.of("type", "token", "token", "t"), "repos", List.of("a/b")));
         PluginConfig log = new PluginConfig(Map.of("id", "console", "type", "log"));
         return new ReviewLensConfig(Path.of("x"), Duration.ofMinutes(1), 90, List.of(source), reviewers,
-                List.of(log), RankingWeights.defaults());
+                List.of(log), RankingWeights.defaults(), List.of());
     }
 
     @Test

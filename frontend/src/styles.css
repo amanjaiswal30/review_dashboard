@@ -54,3 +54,11 @@ td { border-top: 1px solid #f3f4f6; padding: 10px 6px; vertical-align: top; }
   background: #fff; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink); }
 button:disabled { opacity: 0.6; cursor: default; }
 .actions { display: flex; gap: 8px; }
+.out-fixed { background: #dcfce7; color: #166534; }
+.out-dismissed { background: #fee2e2; color: #991b1b; }
+.out-ignored { background: #ffedd5; color: #9a3412; }
+.out-acknowledged { background: #e0e7ff; color: #3730a3; }
+.out-open { background: #f3f4f6; color: var(--muted); }
+.out-abandoned { background: #f3f4f6; color: var(--muted); }
+button.selected { background: #111827; color: #fff; border-color: #111827; }
+.actions.wrap { flex-wrap: wrap; margin-bottom: 8px; }

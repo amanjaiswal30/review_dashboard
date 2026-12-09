@@ -2,6 +2,8 @@ import { NavLink, Route, Routes } from "react-router-dom";
 import Overview from "./pages/Overview";
 import PrPage from "./pages/PrPage";
 import PluginsPage from "./pages/PluginsPage";
+import ReviewersPage from "./pages/ReviewersPage";
+import ReviewerDetailPage from "./pages/ReviewerDetailPage";
 
 export default function App() {
   return (
@@ -9,6 +11,7 @@ export default function App() {
       <nav className="sidebar" aria-label="Main">
         <div className="brand"><span className="logo" aria-hidden="true" />Review Dashboard</div>
         <NavLink to="/" end>Review queue</NavLink>
+        <NavLink to="/reviewers">AI reviewers</NavLink>
         <NavLink to="/plugins">Plugins</NavLink>
         <a href="/swagger-ui.html">API docs</a>
       </nav>
@@ -16,6 +19,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Overview />} />
           <Route path="/prs/:id" element={<PrPage />} />
+          <Route path="/reviewers" element={<ReviewersPage />} />
+          <Route path="/reviewers/:id" element={<ReviewerDetailPage />} />
           <Route path="/plugins" element={<PluginsPage />} />
         </Routes>
       </main>
