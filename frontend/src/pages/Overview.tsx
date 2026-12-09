@@ -1,12 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, hours } from "../api";
+import { PAGES } from "../labels";
+import { Empty, PageIntro } from "../ui";
 
-const FILTERS = ["repo", "author", "reviewer"] as const;
+const FILTERS = [
+  { key: "repo", label: "Repository", placeholder: "owner/name" },
+  { key: "author", label: "Author", placeholder: "GitHub login" },
+  { key: "reviewer", label: "Reviewer", placeholder: "GitHub login" },
+] as const;
+
+const RISK_LABEL: Record<string, string> = { HIGH: "Look soon", MEDIUM: "Some risk", LOW: "Routine" };
 
 export default function Overview() {
   const [params, setParams] = useSearchParams();
-  const filters = Object.fromEntries(FILTERS.map((k) => [k, params.get(k) ?? ""]));
+  const filters = Object.fromEntries(FILTERS.map((f) => [f.key, params.get(f.key) ?? ""]));
   const summary = useQuery({ queryKey: ["summary"], queryFn: api.summary });
   const queue = useQuery({ queryKey: ["queue", filters], queryFn: () => api.queue(filters) });
 
@@ -17,99 +25,82 @@ export default function Overview() {
   };
 
   const s = summary.data;
+  const filtered = Object.values(filters).some(Boolean);
   return (
     <>
-      <header className="page-head">
-        <div>
-          <h1>Review queue</h1>
-          <p className="muted">Open PRs ranked by hours waiting × risk. Refreshes every minute.</p>
-        </div>
-      </header>
+      <PageIntro title={PAGES.queue.title} question={PAGES.queue.question}>
+        <p>Open pull requests, most urgent first. Urgency = how long it has waited × how risky it looks. A PR looks riskier when
+          an AI bot flagged serious problems that are still unanswered, when the change is large, or when its tests are failing.
+          The reasons are listed under each label.</p>
+      </PageIntro>
 
       <section className="kpis" aria-label="Key numbers">
-        <Kpi label="Open PRs" value={s ? String(s.openPrs) : "…"} />
-        <Kpi label={`Median time to first review (${s?.windowDays ?? 14}d)`} value={s ? hours(s.medianHoursToFirstReview) : "…"} />
-        <Kpi label={`Merged with open high findings (${s?.windowDays ?? 14}d)`} value={s ? String(s.mergedWithOpenHigh) : "…"} />
-        <Kpi label="AI reviewers reporting" value={s ? String(s.reviewers.length) : "…"} />
+        <Kpi label="Open pull requests" value={s ? String(s.openPrs) : "…"} />
+        <Kpi label="Typical wait for a first human review" value={s ? hours(s.medianHoursToFirstReview) : "…"}
+             hint={s ? `median, last ${s.windowDays} days` : undefined} />
+        <Kpi label="Merged with a serious AI warning unanswered" value={s ? String(s.mergedWithOpenHigh) : "…"}
+             hint={s ? `last ${s.windowDays} days` : undefined} />
+        <Kpi label="AI bots commenting" value={s ? String(s.reviewers.length) : "…"}
+             hint={s && s.reviewers.length > 0 ? "see the bot report card" : undefined} link={s && s.reviewers.length > 0 ? "/reviewers" : undefined} />
       </section>
 
       <section className="card">
         <div className="filters">
-          {FILTERS.map((k) => (
-            <label key={k}>
-              <span>{k}</span>
-              <input value={filters[k]} placeholder={k === "repo" ? "owner/name" : "login"}
-                     onChange={(e) => setFilter(k, e.target.value.trim())} />
+          {FILTERS.map((f) => (
+            <label key={f.key}>
+              <span>{f.label}</span>
+              <input value={filters[f.key]} placeholder={f.placeholder} onChange={(e) => setFilter(f.key, e.target.value.trim())} />
             </label>
           ))}
         </div>
-        {queue.isError && <p className="error">Could not load the queue: {(queue.error as Error).message}</p>}
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Pull request</th><th>Author</th><th>Size</th><th>Risk</th><th>AI findings</th><th>Reviewers</th><th>Waiting</th></tr>
-            </thead>
-            <tbody>
-              {queue.data?.map((q) => (
-                <tr key={q.id}>
-                  <td>
-                    <Link to={`/prs/${q.id}`} className="strong">{q.title}</Link>
-                    <div className="mono muted">{q.repo} #{q.number}</div>
-                  </td>
-                  <td>{q.author}</td>
-                  <td className="mono">+{q.additions} −{q.deletions}</td>
-                  <td>
-                    <span className={`pill risk-${q.riskBand.toLowerCase()}`}>{q.riskBand}</span>
-                    {q.riskFactors.length > 0 && <div className="muted small">{q.riskFactors.join(" · ")}</div>}
-                  </td>
-                  <td>
-                    {Object.entries(q.openFindingsByReviewer).map(([r, n]) => (
-                      <span key={r} className="chip">{r}: {n}</span>
-                    ))}
-                    {Object.keys(q.openFindingsByReviewer).length === 0 && <span className="muted">none open</span>}
-                  </td>
-                  <td>{q.requestedReviewers.join(", ") || <span className="muted">none requested</span>}</td>
-                  <td>{hours(q.hoursWaiting)}</td>
-                </tr>
-              ))}
-              {queue.data?.length === 0 && (
-                <tr><td colSpan={7} className="muted">No open PRs match. If this is a fresh install, check the Plugins page.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {s && s.reviewers.length > 0 && (
-        <section className="card">
-          <h2>AI reviewers, last {s.windowDays} days</h2>
+        {queue.isError && <p className="error">Could not load the list: {(queue.error as Error).message}</p>}
+        {queue.data && queue.data.length > 0 && (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Reviewer</th><th>Findings</th><th>Unknown severity</th><th>Open on open PRs</th><th>High/critical merged unresolved</th></tr></thead>
+              <thead>
+                <tr><th>Pull request</th><th>Urgency</th><th>Waiting</th><th>Unanswered AI comments</th><th>Size</th><th>Reviewers asked</th></tr>
+              </thead>
               <tbody>
-                {s.reviewers.map((r) => (
-                  <tr key={r.reviewerId}>
-                    <td className="strong">{r.reviewerId}</td>
-                    <td>{r.findings}</td>
-                    <td>{r.findings ? `${Math.round((100 * r.unknownSeverity) / r.findings)}%` : "–"}</td>
-                    <td>{r.open}</td>
-                    <td>{r.mergedWhileOpenHigh}</td>
+                {queue.data.map((q) => (
+                  <tr key={q.id}>
+                    <td>
+                      <Link to={`/prs/${q.id}`} className="strong">{q.title}</Link>
+                      <div className="muted small">{q.repo} #{q.number} · by {q.author}</div>
+                    </td>
+                    <td>
+                      <span className={`pill risk-${q.riskBand.toLowerCase()}`}>{RISK_LABEL[q.riskBand] ?? q.riskBand}</span>
+                      {q.riskFactors.length > 0 && <div className="muted small">{q.riskFactors.join(" · ")}</div>}
+                    </td>
+                    <td className="strong">{hours(q.hoursWaiting)}</td>
+                    <td>
+                      {Object.entries(q.openFindingsByReviewer).map(([r, n]) => (
+                        <span key={r} className="chip">{r}: {n}</span>
+                      ))}
+                      {Object.keys(q.openFindingsByReviewer).length === 0 && <span className="muted">none</span>}
+                    </td>
+                    <td className="mono small">+{q.additions} −{q.deletions}</td>
+                    <td>{q.requestedReviewers.join(", ") || <span className="muted">nobody yet</span>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </section>
-      )}
+        )}
+        {queue.data?.length === 0 && (filtered
+          ? <Empty title="No open PRs match these filters" why="Clear a filter to see more." />
+          : <Empty title="No open pull requests" why="Either everything is reviewed, or nothing has been fetched yet."
+                   todo={<>On a fresh install, go to <Link to="/plugins">Setup & health</Link> and click <strong>Fetch latest PRs</strong>.</>} />)}
+      </section>
     </>
   );
 }
 
-function Kpi({ label, value }: { label: string; value: string }) {
+function Kpi({ label, value, hint, link }: { label: string; value: string; hint?: string; link?: string }) {
   return (
     <div className="card kpi">
       <div className="muted small">{label}</div>
       <div className="kpi-value">{value}</div>
+      {hint && (link ? <Link className="small" to={link}>{hint} →</Link> : <div className="muted small">{hint}</div>)}
     </div>
   );
 }

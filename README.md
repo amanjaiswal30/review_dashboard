@@ -39,7 +39,7 @@ cd frontend && npm install && npm run build && cd ..
 ./gradlew :app:bootRun
 ```
 
-Open http://localhost:8080. The **Plugins** page (and the start-up log) shows a readiness report:
+Open http://localhost:8080. The **Setup & health** page (and the start-up log) shows a readiness report:
 whether each code host is reachable with your token, and what each AI reviewer is matching.
 API docs: http://localhost:8080/swagger-ui.html
 
@@ -66,7 +66,7 @@ DB_URL=jdbc:postgresql://localhost:5432/reviews_demo REVIEWLENS_CONFIG=config/de
 
 (PowerShell: `$env:DB_URL="jdbc:postgresql://localhost:5432/reviews_demo"; $env:REVIEWLENS_CONFIG="config/demo.yaml"; ./gradlew :app:bootRun`)
 
-The first sync takes under a minute. Escape detection runs automatically shortly after start-up; you can also trigger it from the Escapes page. What to look for:
+The first sync takes under a minute. Escape detection runs automatically shortly after start-up; you can also trigger it from the Warnings → bugs page. What to look for:
 
 | Bot | Behaviour | What the dashboard should show |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ The first sync takes under a minute. Escape detection runs automatically shortly
 | `chatty-ai` | many comments, mostly nits | low fix rate, high noise, many findings per PR, never trusted by the gate |
 | `trial-ai` | installed 30 days ago | little data, close to the trust threshold |
 
-On the Replay page, run `heuristic-baseline`. The rule-based baseline lands near chance, `sharp-ai`'s recorded findings do much better, and `chatty-ai` looks good on recall only because it comments on everything (check its findings per PR and on-target share).
+On the Test on past bugs page, run `heuristic-baseline`. The rule-based baseline lands near chance, `sharp-ai`'s recorded findings do much better, and `chatty-ai` looks good on recall only because it comments on everything (check its findings per PR and on-target share).
 
 Links in demo PRs point to `example.invalid`; they go nowhere.
 
@@ -87,7 +87,7 @@ The scorecard only counts findings whose story has ended: the PR merged or close
    ```bash
    docker compose -f infra/docker-compose.yml exec postgres psql -U reviews -d reviews -c "update repo set sync_cursor = null;"
    ```
-3. Restart, click **Sync now** (a large repo can take a while), then **Run detection now** on the Escapes page.
+3. Restart, click **Fetch latest PRs** (a large repo can take a while), then **Look for new ones** on the Warnings → bugs page.
 
 Numbers are most meaningful on a repo you work on, where the AI reviewer has been installed for a few months.
 
@@ -133,7 +133,7 @@ Every few hours (and on demand from the **Escapes** page) the dashboard:
    without a change, as **ESCAPED**.
 
 The scorecard gains an **escape rate**: of the findings people did not act on, how many a later fix
-suggests were right. The Escapes page lists each one with the original PR and the fix PR.
+suggests were right. The Warnings → bugs page lists each one with the original PR and the fix PR.
 
 **Precision:** matching is by PR and file, not by exact line, because line numbers shift between the
 original PR and the fix. A large file touched by both a finding and an unrelated fix can produce a
@@ -167,7 +167,7 @@ Cost is pro-rated to the window (30-day month); useful = fixed + escaped.
 - New escapes
 - One line per AI reviewer: findings, % fixed, % dismissed, escapes
 
-Preview it, or send it now, from the **Plugins** page (`GET /api/digest/preview`, `POST /api/digest/send`). Set `digest.enabled: true` to schedule it.
+Preview it, or send it now, from the **Setup & health** page (`GET /api/digest/preview`, `POST /api/digest/send`). Set `digest.enabled: true` to schedule it.
 
 **Merge gate.** A gate plugin (`github-status`) posts a commit status on each open PR's head commit. The status is:
 
@@ -215,7 +215,7 @@ Two free examples are in `examples/replay/`:
 - `heuristic_reviewer.py`: a few regex rules and no setup. It's the floor any real reviewer should clear.
 - `ollama_reviewer.py`: a local model through [Ollama](https://ollama.com), using only the standard library.
 
-Runs execute one at a time in the background; start them from the **Replay** page or with `POST /api/eval/runs?reviewer=<id>&maxPrs=25`.
+Runs execute one at a time in the background; start them from the **Test on past bugs** page or with `POST /api/eval/runs?reviewer=<id>&maxPrs=25`.
 
 **Read the numbers with care:**
 
@@ -262,6 +262,24 @@ column on the overview page. Adjust regexes until it is under about 10%.
 
 A reviewer adapter is a pure function from a PR snapshot to findings, so it needs no network code:
 the source plugin has already fetched every comment and annotation.
+
+## What the screens call things
+
+The UI uses everyday words; the code, API and this README's architecture section use the technical ones.
+
+| On screen | In code / API | Meaning |
+| --- | --- | --- |
+| PRs to review | review queue | open PRs ranked by wait × risk |
+| Bot report card | scorecard | what happened to each bot's comments |
+| AI comment | finding | one comment from an AI reviewer |
+| Fixed / Rejected / Noted, not fixed / Ignored / PR closed / Waiting | FIXED / DISMISSED / ACKNOWLEDGED / IGNORED / ABANDONED / OPEN | outcomes |
+| Became a bug, Warnings → bugs | ESCAPED, escapes | ignored or rejected, then a later bug fix changed that file |
+| Acted on / Rejected / Ignored / Became bugs | fixRate / noiseRate / ignoreRate / escapeRate | shares of finished comments |
+| Test on past bugs | replay evaluation | run a bot on old PRs that later needed fixes |
+| Bug files spotted / Comments on a bug file | fileRecall / onTargetShare | replay scores |
+| Merge check, trial mode | gate, dryRun | pass/fail status on PRs |
+| Daily summary message | digest | daily message to notifiers |
+| Setup & health, Fetch latest PRs | plugins page, sync | connections and manual sync |
 
 ## Architecture
 
@@ -360,7 +378,7 @@ flowchart LR
   typed view over the raw map (`string`, `integer`, `duration`, `stringList`, `section`); each factory validates its own
   keys and fails start-up with a message naming the plugin and key.
 - **Readiness**: after start-up every plugin's `check()` runs (GitHub: token valid, repos reachable, server features;
-  command reviewer: executable present), and the result is logged and shown on the Plugins page.
+  command reviewer: executable present), and the result is logged and shown on the Setup & health page.
 - **Capabilities**: sources declare what they can do (`RESOLVABLE_THREADS`, `CHECK_ANNOTATIONS`, `FIX_HISTORY`, ...), so
   features degrade gracefully on hosts that lack something.
 
@@ -542,8 +560,8 @@ Data access is plain SQL through Spring's `JdbcClient` (no ORM), so every number
 
 | Work | Trigger | Thread |
 | --- | --- | --- |
-| Sync | every `sync.interval` (default 60 s) and "Sync now" | one worker per source |
-| Escape detection | every `escapes.interval` (default 6 h) and "Run detection now" | scheduler |
+| Sync | every `sync.interval` (default 60 s) and "Fetch latest PRs" | one worker per source |
+| Escape detection | every `escapes.interval` (default 6 h) and "Look for new ones" | scheduler |
 | Gate evaluation | after each repo sync | sync worker |
 | Digest | `digest.cron` | scheduler |
 | Replay runs | "Run replay" / API | single dedicated worker |

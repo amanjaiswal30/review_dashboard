@@ -24,7 +24,7 @@ class RankingTest {
         assertThat(r.weight()).isEqualTo(10.0);
         assertThat(r.priority()).isEqualTo(50.0);
         assertThat(r.factors()).containsExactly(
-                "1 open critical finding", "2 open high findings", "large diff (962 lines)", "CI failing");
+                "1 critical AI comment unanswered", "2 high-severity AI comments unanswered", "large change (962 lines)", "tests failing");
     }
 
     @Test

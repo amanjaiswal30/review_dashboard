@@ -73,7 +73,7 @@ public class DigestService implements SchedulingConfigurer {
                         order by coalesce(pr.ready_at, pr.created_at) limit :lim""")
                 .param("sla", settings.slaHours()).param("lim", MAX_ITEMS)
                 .query((rs, n) -> new Digest.Item(rs.getString(1), rs.getInt(2), rs.getString(3), rs.getString(4),
-                        "waiting " + rs.getInt(5) + "h for a first review"))
+                        "waiting " + rs.getInt(5) + " hours for a first review"))
                 .list();
         List<Digest.Item> merged = jdbc.sql("""
                         select r.full_name, pr.number, pr.title, pr.url, count(*) as n,
@@ -86,23 +86,23 @@ public class DigestService implements SchedulingConfigurer {
                         order by pr.merged_at desc limit :lim""")
                 .param("lim", MAX_ITEMS)
                 .query((rs, n) -> new Digest.Item(rs.getString(1), rs.getInt(2), rs.getString(3), rs.getString(4),
-                        rs.getLong(5) + " high-severity finding(s) left unaddressed (" + rs.getString(6) + ")"))
+                        rs.getLong(5) + " serious AI comment(s) left unanswered (" + rs.getString(6) + ")"))
                 .list();
         Map<String, Digest.Item> escaped = new LinkedHashMap<>();
         for (EscapeStore.EscapeRow e : escapes.escapes(1)) {
             escaped.merge(e.repo() + "#" + e.introducingNumber(), new Digest.Item(e.repo(), e.introducingNumber(), e.introducingTitle(), e.fixUrl(),
-                    "fixed later by #" + e.fixNumber() + "; " + e.reviewerId() + " had flagged it"), (a, b) -> a);
+                    e.reviewerId() + " warned about it; bug fixed later in #" + e.fixNumber()), (a, b) -> a);
         }
         List<String> lines = new ArrayList<>();
         for (ReviewerScore s : scorecards.scorecard(30)) {
             var c = s.counts();
-            lines.add(s.reviewerId() + ": " + c.total() + " findings, " + pct(c.fixRate()) + " fixed, "
-                    + pct(c.noiseRate()) + " dismissed, " + c.escaped() + " escaped" + (c.lowSample() ? " (low sample)" : ""));
+            lines.add(s.reviewerId() + ": " + c.total() + " comments, " + pct(c.fixRate()) + " acted on, "
+                    + pct(c.noiseRate()) + " rejected, " + c.escaped() + " became bugs" + (c.lowSample() ? " (too early to judge)" : ""));
         }
         List<Digest.Item> esc = escaped.values().stream().limit(MAX_ITEMS).toList();
         String link = settings.dashboardUrl();
-        String subject = "Review digest: " + waiting.size() + " waiting, " + merged.size() + " merged with findings, "
-                + esc.size() + " new escape" + (esc.size() == 1 ? "" : "s");
+        String subject = "Daily review summary: " + waiting.size() + " PRs waiting, " + merged.size() + " risky merges, "
+                + esc.size() + (esc.size() == 1 ? " warning that became a bug" : " warnings that became bugs");
         return new Digest(Instant.now(), settings.slaHours(), waiting, merged, esc, lines, subject,
                 text(waiting, merged, esc, lines), link);
     }
@@ -136,11 +136,11 @@ public class DigestService implements SchedulingConfigurer {
 
     static String text(List<Digest.Item> waiting, List<Digest.Item> merged, List<Digest.Item> escapes, List<String> scorecard) {
         StringBuilder b = new StringBuilder();
-        section(b, "Waiting for a first review", waiting);
-        section(b, "Merged in the last day with open high-severity AI findings", merged);
-        section(b, "New escapes (a later fix touched lines an AI reviewer had flagged)", escapes);
+        section(b, "Waiting too long for a first review", waiting);
+        section(b, "Merged in the last day with serious AI comments unanswered", merged);
+        section(b, "AI warnings that became bugs (ignored, then fixed later)", escapes);
         if (!scorecard.isEmpty()) {
-            b.append("AI reviewers, last 30 days:\n");
+            b.append("AI bots, last 30 days:\n");
             scorecard.forEach(l -> b.append("• ").append(l).append('\n'));
         }
         return b.toString().strip();

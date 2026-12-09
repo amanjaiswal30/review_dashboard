@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, when } from "../api";
+import { OUTCOME_LABEL, PAGES } from "../labels";
+import type { Outcome } from "../api";
+import { Empty, PageIntro, SeverityBadge } from "../ui";
 
 const WINDOWS = [30, 90, 180];
 
@@ -13,47 +16,52 @@ export default function EscapesPage() {
 
   return (
     <>
-      <header className="page-head">
-        <div>
-          <h1>Escapes</h1>
-          <p className="muted">AI findings people ignored or dismissed, on code that a later bug-fix PR changed.
-            Matched by PR and file (from git blame of the fix), so treat each one as a lead to check, not proof.</p>
-        </div>
-        <div className="actions">
+      <PageIntro title={PAGES.escapes.title} question={PAGES.escapes.question}
+        actions={<>
           {WINDOWS.map((d) => (
-            <button key={d} className={d === days ? "selected" : ""} onClick={() => setParams({ days: String(d) })}>{d} days</button>
+            <button key={d} className={d === days ? "selected" : ""} onClick={() => setParams({ days: String(d) })}>Last {d} days</button>
           ))}
-          <button onClick={() => run.mutate()} disabled={run.isPending}>Run detection now</button>
-        </div>
-      </header>
+          <button onClick={() => run.mutate()} disabled={run.isPending}>{run.isPending ? "Looking…" : "Look for new ones"}</button>
+        </>}>
+        <p>Each item is a three-step story: <strong>1.</strong> an AI bot warned about some code, <strong>2.</strong> the team
+          ignored or rejected the warning, and <strong>3.</strong> later a bug-fix PR had to change that same file.</p>
+        <p>Bug fixes are recognised by their title ("fix", "revert", "hotfix") or labels ("bug", "regression"), then traced
+          back with git blame to the PR that wrote the code. Matching is by file, not exact line, so treat each item as a lead
+          worth a look, not as proof.</p>
+      </PageIntro>
 
-      <section className="card">
-        {escapes.isError && <p className="error">Could not load escapes.</p>}
-        <ul className="findings">
-          {escapes.data?.map((e) => (
-            <li key={`${e.findingId}-${e.fixNumber}`}>
-              <span className={`pill sev-${e.severity.toLowerCase()}`}>{e.severity}</span>
-              <span className="pill out-escaped">ESCAPED</span>
-              <span className="chip">{e.reviewerId}</span>
-              <a href={e.findingUrl} target="_blank" rel="noreferrer">{e.summary}</a>
-              <div className="small">
-                <span className="muted">Was {e.outcomeBefore?.toLowerCase() ?? "not acted on"} on </span>
-                <Link to={`/prs/${e.introducingPrId}`}>{e.repo} #{e.introducingNumber}</Link>
-                <span className="muted"> ({e.introducingTitle}) · {e.path}{e.line ? `:${e.line}` : ""}</span>
-              </div>
-              <div className="small">
-                <span className="muted">Later fixed by </span>
-                <a href={e.fixUrl} target="_blank" rel="noreferrer">#{e.fixNumber} {e.fixTitle}</a>
-                <span className="muted"> · merged {when(e.fixMergedAt)} · matched by {e.fixReason}</span>
-              </div>
-            </li>
-          ))}
-          {escapes.data?.length === 0 && (
-            <li className="muted">No escapes in this window. Detection runs every few hours; fixes are recognised by title
-              (revert / fix / hotfix) or labels (bug, hotfix, regression), configurable under <code>escapes</code>.</li>
-          )}
-        </ul>
-      </section>
+      {escapes.isError && <p className="error">Could not load this list.</p>}
+      {escapes.data?.length === 0 && (
+        <section className="card">
+          <Empty title="Nothing found in this time window"
+            why="That's good news, or there isn't enough history yet: it needs merged bug-fix PRs that trace back to PRs where a bot commented."
+            todo={<>Click <strong>Look for new ones</strong>, try a longer window, or fetch more history (see the README, "Getting real numbers").</>} />
+        </section>
+      )}
+
+      <div className="story-list">
+        {escapes.data?.map((e) => (
+          <section key={`${e.findingId}-${e.fixNumber}`} className="card story">
+            <ol className="steps">
+              <li>
+                <span className="step-label">Bot warned</span>
+                <div><SeverityBadge severity={e.severity} /> <span className="chip">{e.reviewerId}</span>{" "}
+                  <a href={e.findingUrl} target="_blank" rel="noreferrer">{e.summary}</a></div>
+                <div className="muted small">on <Link to={`/prs/${e.introducingPrId}`}>{e.repo} #{e.introducingNumber}</Link> ({e.introducingTitle}) · {e.path}{e.line ? ` line ${e.line}` : ""}</div>
+              </li>
+              <li>
+                <span className="step-label">Team response</span>
+                <div>{e.outcomeBefore ? OUTCOME_LABEL[e.outcomeBefore as Outcome] ?? e.outcomeBefore.toLowerCase() : "Not acted on"}</div>
+              </li>
+              <li>
+                <span className="step-label">Bug fixed later</span>
+                <div><a href={e.fixUrl} target="_blank" rel="noreferrer">#{e.fixNumber} {e.fixTitle}</a></div>
+                <div className="muted small">merged {when(e.fixMergedAt)} · recognised by its {e.fixReason.startsWith("label") ? e.fixReason.replace("label:", "label ") : "title"}</div>
+              </li>
+            </ol>
+          </section>
+        ))}
+      </div>
     </>
   );
 }

@@ -22,19 +22,19 @@ public final class Ranking {
         List<String> factors = new ArrayList<>();
         if (in.openCritical() > 0) {
             weight += w.weightCritical() * in.openCritical();
-            factors.add(in.openCritical() + " open critical finding" + (in.openCritical() > 1 ? "s" : ""));
+            factors.add(in.openCritical() + " critical AI comment" + (in.openCritical() > 1 ? "s" : "") + " unanswered");
         }
         if (in.openHigh() > 0) {
             weight += w.weightHigh() * in.openHigh();
-            factors.add(in.openHigh() + " open high finding" + (in.openHigh() > 1 ? "s" : ""));
+            factors.add(in.openHigh() + " high-severity AI comment" + (in.openHigh() > 1 ? "s" : "") + " unanswered");
         }
         if (in.changedLines() > w.largeDiffLines()) {
             weight += w.weightLargeDiff();
-            factors.add("large diff (" + in.changedLines() + " lines)");
+            factors.add("large change (" + in.changedLines() + " lines)");
         }
         if ("FAILURE".equals(in.ciState())) {
             weight += w.weightCiFailing();
-            factors.add("CI failing");
+            factors.add("tests failing");
         }
         double hours = Math.max(0, in.hoursWaiting());
         return new Result(weight, hours * weight, List.copyOf(factors));

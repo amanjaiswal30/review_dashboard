@@ -7,19 +7,26 @@ import ReviewerDetailPage from "./pages/ReviewerDetailPage";
 import EscapesPage from "./pages/EscapesPage";
 import ReplayPage from "./pages/ReplayPage";
 import ComparePage from "./pages/ComparePage";
+import { PAGES } from "./labels";
 
 export default function App() {
   return (
     <div className="layout">
       <nav className="sidebar" aria-label="Main">
         <div className="brand"><span className="logo" aria-hidden="true" />Review Dashboard</div>
-        <NavLink to="/" end>Review queue</NavLink>
-        <NavLink to="/reviewers">AI reviewers</NavLink>
-        <NavLink to="/compare">Compare</NavLink>
-        <NavLink to="/escapes">Escapes</NavLink>
-        <NavLink to="/replay">Replay</NavLink>
-        <NavLink to="/plugins">Plugins</NavLink>
-        <a href="/swagger-ui.html">API docs</a>
+
+        <div className="nav-group">Today</div>
+        <NavLink to="/" end>{PAGES.queue.nav}</NavLink>
+
+        <div className="nav-group">Is the bot worth it?</div>
+        <NavLink to="/reviewers">{PAGES.bots.nav}</NavLink>
+        <NavLink to="/escapes">{PAGES.escapes.nav}</NavLink>
+        <NavLink to="/replay">{PAGES.replay.nav}</NavLink>
+        <NavLink to="/compare">{PAGES.compare.nav}</NavLink>
+
+        <div className="nav-group">Settings</div>
+        <NavLink to="/plugins">{PAGES.setup.nav}</NavLink>
+        <a href="/swagger-ui.html">API (for developers)</a>
       </nav>
       <main className="content">
         <Routes>

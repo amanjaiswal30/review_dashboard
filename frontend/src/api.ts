@@ -143,16 +143,6 @@ export function pct(v: number | null | undefined): string {
   return v == null ? "–" : `${v}%`;
 }
 
-export const OUTCOME_HELP: Record<Outcome, string> = {
-  OPEN: "Still open on an open PR",
-  FIXED: "The flagged code changed after the comment",
-  DISMISSED: "A human rejected it (disagreeing reply or 👎)",
-  ACKNOWLEDGED: "Resolved without a code change",
-  IGNORED: "PR merged with the finding untouched",
-  ABANDONED: "PR closed without merging (not counted)",
-  ESCAPED: "Ignored or dismissed, then a later bug fix changed that code: the reviewer was probably right",
-};
-
 export function money(v: number | null | undefined, currency: string | null | undefined): string {
   return v == null ? "–" : `${currency ?? ""} ${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`.trim();
 }

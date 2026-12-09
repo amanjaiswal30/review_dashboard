@@ -64,12 +64,12 @@ public record GatePolicy(String gateId, Set<String> repos, Set<Severity> severit
         long n = openByReviewer.values().stream().mapToLong(Long::longValue).sum();
         String sev = severities.stream().map(s -> s.name().toLowerCase()).collect(Collectors.joining("/"));
         if (n > 0) {
-            return n + " open " + sev + " finding" + (n == 1 ? "" : "s") + " from " + String.join(", ", openByReviewer.keySet())
-                    + ": fix, reply, or resolve the thread";
+            return n + " " + sev + " AI comment" + (n == 1 ? "" : "s") + " from " + String.join(", ", openByReviewer.keySet())
+                    + " still unanswered: fix the code, reply, or resolve " + (n == 1 ? "it" : "them");
         }
         if (trusted.isEmpty()) {
-            return "No AI reviewer has a track record above " + (int) minFixRate + "% fixed yet; not blocking";
+            return "No AI bot has earned trust yet (needs " + (int) minFixRate + "% of its comments acted on), so not blocking";
         }
-        return "No open " + sev + " findings from trusted AI reviewers";
+        return "No unanswered " + sev + " comments from trusted AI bots";
     }
 }

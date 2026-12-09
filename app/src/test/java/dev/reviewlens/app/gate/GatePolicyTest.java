@@ -58,7 +58,7 @@ class GatePolicyTest {
         GatePolicy p = GatePolicy.from(cfg(Map.of("repos", List.of("*"))));
         assertThat(p.state(Map.of())).isEqualTo(GateDecision.State.SUCCESS);
         assertThat(p.state(Map.of("good-bot", 2L))).isEqualTo(GateDecision.State.FAILURE);
-        assertThat(p.describe(Map.of("good-bot", 2L), Set.of("good-bot"))).startsWith("2 open critical/high findings from good-bot");
+        assertThat(p.describe(Map.of("good-bot", 2L), Set.of("good-bot"))).startsWith("2 critical/high AI comments from good-bot still unanswered");
         assertThat(p.describe(Map.of(), Set.of())).contains("not blocking");
     }
 }
