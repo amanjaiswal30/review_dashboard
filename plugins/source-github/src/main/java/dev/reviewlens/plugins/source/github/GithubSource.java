@@ -141,6 +141,16 @@ public final class GithubSource implements SourceConnector {
                 }
             }
         }
+        return details(repo, ids);
+    }
+
+    /** Only the first page or two of the PR list, so sampling a busy repo stays cheap. */
+    @Override
+    public List<PullRequestSnapshot> recentPullRequests(RepoRef repo, int limit) {
+        return details(repo, listChanged(repo, null, limit));
+    }
+
+    private List<PullRequestSnapshot> details(RepoRef repo, List<String> ids) {
         Features f = features();
         String detail = GithubQueries.detail(f.ciRollup(), f.annotations());
         List<PullRequestSnapshot> out = new ArrayList<>(ids.size());
@@ -247,6 +257,10 @@ public final class GithubSource implements SourceConnector {
 
     /** Phase 1: ids of PRs updated after {@code since}, newest first. Stops paging at the cursor. */
     List<String> listChanged(RepoRef repo, Instant since) {
+        return listChanged(repo, since, Integer.MAX_VALUE);
+    }
+
+    List<String> listChanged(RepoRef repo, Instant since, int max) {
         List<String> ids = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         String cursor = null;
@@ -261,6 +275,7 @@ public final class GithubSource implements SourceConnector {
                 throw new GithubApiException("repository " + repo.fullName() + " not found or not visible to this token", false);
             }
             JsonNode page = repository.path("pullRequests");
+            int before = ids.size();
             for (JsonNode node : page.path("nodes")) {
                 Instant updated = GithubMapper.instant(node.path("updatedAt"));
                 if (since != null && updated != null && !updated.isAfter(since)) {
@@ -268,10 +283,13 @@ public final class GithubSource implements SourceConnector {
                 }
                 if (seen.add(node.path("id").asText())) {
                     ids.add(node.path("id").asText());
+                    if (ids.size() >= max) {
+                        return ids;
+                    }
                 }
             }
-            if (!page.path("pageInfo").path("hasNextPage").asBoolean(false)) {
-                return ids;
+            if (!page.path("pageInfo").path("hasNextPage").asBoolean(false) || ids.size() == before) {
+                return ids; // last page, or a page with nothing new (never loop on a repeated page)
             }
             cursor = page.path("pageInfo").path("endCursor").asText();
         }

@@ -40,6 +40,13 @@ public interface SourceConnector extends Plugin {
         return null;
     }
 
+    /** The most recently updated PRs, at most {@code limit}: a cheap sample (used to see which bots are active). */
+    default List<PullRequestSnapshot> recentPullRequests(RepoRef repo, int limit) {
+        try (Stream<PullRequestSnapshot> s = changedSince(repo, Instant.now().minus(java.time.Duration.ofDays(30)))) {
+            return s.limit(limit).toList();
+        }
+    }
+
     /**
      * Specific PRs by number (missing numbers are skipped). The default scans all history, which is fine for
      * small sources; real code hosts should fetch the numbers directly.

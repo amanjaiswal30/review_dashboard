@@ -1,6 +1,6 @@
 # Public benchmark: which AI code reviewers would have warned about real past bugs in open-source repos?
 # Copy to config/benchmark.yaml, then:
-#   ./gradlew :benchmark:run --args="discover config/benchmark.yaml"   # which AI bots comment on each repo (last 7 days)
+#   ./gradlew :benchmark:run --args="discover config/benchmark.yaml"   # which AI bots comment on each repo (30 most recent PRs)
 #   ./gradlew :benchmark:run --args="run config/benchmark.yaml"        # trace bugs, score, write the leaderboard
 # Results go to benchmark-results/ (leaderboard.md, cases.csv, results.json); GitHub data is cached there too.
 

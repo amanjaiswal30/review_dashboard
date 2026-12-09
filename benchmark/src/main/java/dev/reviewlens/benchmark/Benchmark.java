@@ -75,7 +75,7 @@ public final class Benchmark {
         Benchmark b = new Benchmark(cfg, List.of(args).contains("--refresh"),
                 new PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, java.nio.charset.StandardCharsets.UTF_8));
         if ("discover".equals(args[0])) {
-            b.discover(7);
+            b.discover(30);
         } else {
             b.run();
         }
@@ -83,16 +83,13 @@ public final class Benchmark {
 
     // ------------------------------------------------------------------ discover
 
-    /** Which bots comment on recent PRs of each repo, so you can pick repos (and bot logins) worth benchmarking. */
-    Map<String, Map<String, Integer>> discover(int days) throws IOException {
+    /** Which bots comment on the most recent PRs of each repo, so you can pick repos (and bot logins) worth benchmarking. */
+    Map<String, Map<String, Integer>> discover(int sample) throws IOException {
         Map<String, Map<String, Integer>> result = new LinkedHashMap<>();
-        StringBuilder md = new StringBuilder("# Bots seen in the last " + days + " days\n\n| Repository | PRs sampled | Bot | PRs it commented on |\n| --- | --- | --- | --- |\n");
+        StringBuilder md = new StringBuilder("# Bots seen on the " + sample + " most recently updated PRs\n\n| Repository | PRs sampled | Bot | PRs it commented on |\n| --- | --- | --- | --- |\n");
         for (RepoRef repo : repos()) {
-            out.println("Sampling " + repo.fullName() + " …");
-            List<PullRequestSnapshot> prs;
-            try (var s = source.changedSince(repo, Instant.now().minus(Duration.ofDays(days)))) {
-                prs = s.limit(100).toList();
-            }
+            out.println("Sampling the " + sample + " most recent PRs of " + repo.fullName() + " (about " + (sample / 10 + 1) + " API calls)…");
+            List<PullRequestSnapshot> prs = source.recentPullRequests(repo, sample);
             Map<String, Integer> bots = new TreeMap<>();
             for (PullRequestSnapshot pr : prs) {
                 java.util.Set<String> onThisPr = new java.util.HashSet<>();
@@ -135,6 +132,7 @@ public final class Benchmark {
 
         for (RepoRef repo : repos()) {
             out.println("== " + repo.fullName());
+            out.println("   tracing bug fixes back to earlier PRs (a few API calls per fix; can take minutes on the first run)…");
             List<FixTrace> traces = cached(repo, "traces.json", new TypeReference<>() {},
                     () -> source.traceFixes(repo, Instant.now().minus(Duration.ofDays(config.rules().lookbackDays())), config.rules()));
             List<Scoring.Case> cases = Scoring.cases(repo.fullName(), traces);
@@ -144,6 +142,7 @@ public final class Benchmark {
                 continue;
             }
             List<Integer> numbers = cases.stream().map(Scoring.Case::pr).toList();
+            out.println("   fetching those " + numbers.size() + " PRs and their review comments…");
             Map<Integer, PullRequestSnapshot> prs = new LinkedHashMap<>();
             cached(repo, "prs.json", new TypeReference<List<PullRequestSnapshot>>() {}, () -> source.pullRequests(repo, numbers))
                     .forEach(p -> prs.put(p.number(), p));

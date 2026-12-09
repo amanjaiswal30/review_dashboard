@@ -234,7 +234,7 @@ cp config/benchmark.example.yaml config/benchmark.yaml      # list repos, bots a
 ./gradlew :benchmark:run --args="run config/benchmark.yaml"
 ```
 
-1. **`discover`** samples each repo's PRs from the last 7 days and lists which bots comment there, with their exact logins.
+1. **`discover`** samples the 30 most recently updated PRs of each repo and lists which bots comment there, with their exact logins.
    Keep repos where an AI reviewer is active and copy the logins into `bots:`.
 2. **`run`**, for each repo:
    - finds merged bug fixes, traces them with git blame to the earlier PRs and files they changed (the test cases),
