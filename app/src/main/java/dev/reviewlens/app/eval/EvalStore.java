@@ -67,6 +67,12 @@ public class EvalStore {
                 .param("r", reviewerId).param("m", maxPrs).query(Long.class).single();
     }
 
+    /** Runs left RUNNING by a previous process can't finish any more. */
+    public int failInterrupted() {
+        return jdbc.sql("update eval_run set status = 'FAILED', finished_at = now(), error = 'interrupted by a restart' where status = 'RUNNING'")
+                .update();
+    }
+
     public void finishRun(long runId, String status, String error) {
         jdbc.sql("update eval_run set status = :s, finished_at = now(), error = :e where id = :id")
                 .param("s", status).param("e", error).param("id", runId).update();

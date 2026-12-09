@@ -1,0 +1,66 @@
+# Demo mode: synthetic history for two repos and three AI reviewers, so every page has data.
+# Run with its own database so demo data never mixes with real data (see README: Demo mode).
+
+sync:
+  interval: 10m
+  backfillDays: 200
+
+sources:
+  - id: demo
+    type: demo
+    days: 180
+    prsPerWeek: 14
+
+reviewers:
+  - id: sharp-ai
+    type: comment-pattern
+    match: { authors: ["sharp-ai[bot]"] }
+    severity: &severity
+      CRITICAL: "(?i)\\bcritical\\b"
+      HIGH: "(?i)\\bhigh\\b"
+      MEDIUM: "(?i)\\bmedium\\b"
+      LOW: "(?i)\\blow\\b"
+    category: &category
+      security: "(?i)injection|token|credential"
+      concurrency: "(?i)race|atomic|thread"
+      correctness: "(?i)null|off-by-one|exception"
+      performance: "(?i)n\\+1|allocates"
+      style: "(?i)nit|minor|rename|javadoc"
+    cost: { monthly: 400, currency: USD }
+  - id: chatty-ai
+    type: comment-pattern
+    match: { authors: ["chatty-ai[bot]"] }
+    severity: *severity
+    category: *category
+    cost: { monthly: 150, currency: USD }
+  - id: trial-ai
+    type: comment-pattern
+    match: { authors: ["trial-ai[bot]"] }
+    severity: *severity
+    category: *category
+
+notifiers:
+  - id: console
+    type: log
+
+escapes:
+  enabled: true
+  interval: 1h
+  lookbackDays: 200
+  maxFixPrs: 100
+
+gates:
+  - id: demo-gate
+    type: log
+    repos: ["*"]
+    minFixRate: 30
+    dryRun: false
+
+digest:
+  enabled: false
+  slaHours: 24
+
+replayers:
+  - id: heuristic-baseline
+    type: command-replay
+    command: [python3, examples/replay/heuristic_reviewer.py]

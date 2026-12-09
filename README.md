@@ -55,6 +55,42 @@ Create a fine-grained token (or a classic token with `repo` read scope) with rea
 | Enterprise Cloud with data residency (GHE.com) | `https://api.<subdomain>.ghe.com/graphql` |
 | Enterprise Server | `https://<host>/api/graphql` |
 
+## Demo mode: see a fully populated dashboard
+
+A real repo needs months of history before the numbers mean anything. Demo mode generates that history: two repos (`acme/payments-service`, `acme/web-app`), about 650 PRs over 180 days, and three AI reviewers with different track records. It runs through the same sync, classification, escape detection, gate and replay code as real data. Use its own database, so demo data never mixes with yours:
+
+```bash
+docker compose -f infra/docker-compose.yml exec postgres createdb -U reviews reviews_demo
+DB_URL=jdbc:postgresql://localhost:5432/reviews_demo REVIEWLENS_CONFIG=config/demo.yaml ./gradlew :app:bootRun
+```
+
+(PowerShell: `$env:DB_URL="jdbc:postgresql://localhost:5432/reviews_demo"; $env:REVIEWLENS_CONFIG="config/demo.yaml"; ./gradlew :app:bootRun`)
+
+The first sync takes under a minute. Escape detection runs automatically shortly after start-up; you can also trigger it from the Escapes page. What to look for:
+
+| Bot | Behaviour | What the dashboard should show |
+| --- | --- | --- |
+| `sharp-ai` | few comments, mostly acted on | high fix rate, low noise, trusted by the merge gate |
+| `chatty-ai` | many comments, mostly nits | low fix rate, high noise, many findings per PR, never trusted by the gate |
+| `trial-ai` | installed 30 days ago | little data, close to the trust threshold |
+
+On the Replay page, run `heuristic-baseline`. The rule-based baseline lands near chance, `sharp-ai`'s recorded findings do much better, and `chatty-ai` looks good on recall only because it comments on everything (check its findings per PR and on-target share).
+
+Links in demo PRs point to `example.invalid`; they go nowhere.
+
+## Getting real numbers from your own repo
+
+The scorecard only counts findings whose story has ended: the PR merged or closed, or someone fixed, dismissed or resolved the comment. Until then every rate shows "–". To read more history:
+
+1. In `config/reviewlens.yaml`, set `sync.backfillDays` (for example 180) and, under `escapes:`, `lookbackDays: 180` and `maxFixPrs: 100`.
+2. Clear the sync cursor so older PRs are fetched (raising `backfillDays` alone does nothing once a repo has synced):
+   ```bash
+   docker compose -f infra/docker-compose.yml exec postgres psql -U reviews -d reviews -c "update repo set sync_cursor = null;"
+   ```
+3. Restart, click **Sync now** (a large repo can take a while), then **Run detection now** on the Escapes page.
+
+Numbers are most meaningful on a repo you work on, where the AI reviewer has been installed for a few months.
+
 ## AI reviewer scorecard (outcome tracking)
 
 For every finding from every configured AI reviewer, the dashboard decides what happened to it,

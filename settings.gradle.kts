@@ -8,5 +8,6 @@ include(
     "plugins:notifier-log",
     "plugins:notifier-webhook",
     "plugins:reviewer-command",
+    "plugins:source-demo",
     "app",
 )

@@ -16,6 +16,7 @@ dependencies {
     runtimeOnly(project(":plugins:notifier-log"))
     runtimeOnly(project(":plugins:notifier-webhook"))
     runtimeOnly(project(":plugins:reviewer-command"))
+    runtimeOnly(project(":plugins:source-demo"))
 
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")

@@ -1,1 +1,2 @@
 dev.reviewlens.plugins.notifier.log.LogNotifierFactory
+dev.reviewlens.plugins.notifier.log.LogGateFactory

@@ -9,6 +9,8 @@ import dev.reviewlens.core.port.SourceConnector;
 import dev.reviewlens.core.util.Text;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -41,6 +43,14 @@ public class EvalService {
     public EvalService(PluginRegistry registry, EvalStore store) {
         this.registry = registry;
         this.store = store;
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void failInterruptedRuns() {
+        int n = store.failInterrupted();
+        if (n > 0) {
+            log.info("marked {} replay run(s) interrupted by the last shutdown as failed", n);
+        }
     }
 
     public List<EvalStore.EvalCase> cases(int maxPrs) {
