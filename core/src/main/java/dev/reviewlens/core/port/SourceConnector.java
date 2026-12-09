@@ -39,4 +39,15 @@ public interface SourceConnector extends Plugin {
     default ReplayInput replayInput(RepoRef repo, int number) {
         return null;
     }
+
+    /**
+     * Specific PRs by number (missing numbers are skipped). The default scans all history, which is fine for
+     * small sources; real code hosts should fetch the numbers directly.
+     */
+    default List<PullRequestSnapshot> pullRequests(RepoRef repo, java.util.Collection<Integer> numbers) {
+        java.util.Set<Integer> wanted = new java.util.HashSet<>(numbers);
+        try (Stream<PullRequestSnapshot> all = changedSince(repo, Instant.EPOCH)) {
+            return all.filter(p -> wanted.contains(p.number())).toList();
+        }
+    }
 }

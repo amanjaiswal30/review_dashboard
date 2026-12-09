@@ -120,6 +120,41 @@ public final class GithubSource implements SourceConnector {
         return out.stream();
     }
 
+    /** Resolves numbers to node ids (50 per query, using aliases), then reuses the detail query. */
+    @Override
+    public List<PullRequestSnapshot> pullRequests(RepoRef repo, java.util.Collection<Integer> numbers) {
+        List<Integer> sorted = numbers.stream().distinct().sorted().toList();
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < sorted.size(); i += 50) {
+            List<Integer> chunk = sorted.subList(i, Math.min(sorted.size(), i + 50));
+            StringBuilder q = new StringBuilder("query($owner: String!, $name: String!) { rateLimit { limit remaining resetAt } "
+                    + "repository(owner: $owner, name: $name) {");
+            for (int n : chunk) {
+                q.append(" p").append(n).append(": pullRequest(number: ").append(n).append(") { id }");
+            }
+            q.append(" } }");
+            JsonNode r = client.query(q.toString(), Map.of("owner", repo.owner(), "name", repo.name())).path("repository");
+            for (int n : chunk) {
+                JsonNode node = r.path("p" + n);
+                if (node.hasNonNull("id")) {
+                    ids.add(node.get("id").asText());
+                }
+            }
+        }
+        Features f = features();
+        String detail = GithubQueries.detail(f.ciRollup(), f.annotations());
+        List<PullRequestSnapshot> out = new ArrayList<>(ids.size());
+        for (int i = 0; i < ids.size(); i += DETAIL_BATCH) {
+            JsonNode nodes = client.query(detail, Map.of("ids", ids.subList(i, Math.min(ids.size(), i + DETAIL_BATCH)))).path("nodes");
+            for (JsonNode node : nodes) {
+                if (node != null && !node.isNull() && node.hasNonNull("id")) {
+                    out.add(mapper.map(repo, node));
+                }
+            }
+        }
+        return out;
+    }
+
     @Override
     public List<FixTrace> traceFixes(RepoRef repo, Instant since, FixRules rules) {
         List<FixTrace> out = new ArrayList<>();

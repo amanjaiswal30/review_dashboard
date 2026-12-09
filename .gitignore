@@ -22,3 +22,4 @@ app/src/main/resources/static/
 # Plugin JARs dropped in at runtime
 plugins-runtime/*.jar
 *.tsbuildinfo
+benchmark-results/

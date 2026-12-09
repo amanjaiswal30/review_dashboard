@@ -72,6 +72,9 @@ final class FakeGithub implements AutoCloseable {
         if (requestBody.contains("states: MERGED")) {
             return fixture("fix-list.json");
         }
+        if (requestBody.contains("pullRequest(number:")) {
+            return "{\"data\":{\"repository\":{\"p1\":{\"id\":\"PR_1\"},\"p2\":{\"id\":\"PR_2\"},\"p99\":null}}}";
+        }
         if (requestBody.contains("blame(path")) {
             return fixture("blame.json");
         }

@@ -10,4 +10,5 @@ include(
     "plugins:reviewer-command",
     "plugins:source-demo",
     "app",
+    "benchmark",
 )

@@ -1,0 +1,48 @@
+# Public benchmark: which AI code reviewers would have warned about real past bugs in open-source repos?
+# Copy to config/benchmark.yaml, then:
+#   ./gradlew :benchmark:run --args="discover config/benchmark.yaml"   # which AI bots comment on each repo (last 7 days)
+#   ./gradlew :benchmark:run --args="run config/benchmark.yaml"        # trace bugs, score, write the leaderboard
+# Results go to benchmark-results/ (leaderboard.md, cases.csv, results.json); GitHub data is cached there too.
+
+github:
+  graphqlUrl: https://api.github.com/graphql
+  token: "${SOURCE_TOKEN}"        # read-only token from .env; public repos need no special scopes
+
+# Candidates to check with `discover`. Keep the ones where an AI bot actually comments, plus a few without bots
+# if you only want to replay reviewers there. fluent/fluent-bit is known to have CodeRabbit.
+repos:
+  - fluent/fluent-bit
+  # - <owner>/<repo>
+
+fixes:
+  lookbackDays: 365               # how far back to look for bug-fix PRs
+  maxFixPrsPerRepo: 50            # each fix costs a few API calls (diff + blame per file)
+  # titlePattern: "(?i)^\\s*\\[?(revert|fix(es|ed)?|hot\\s*fix|bug\\s*fix)\\b"
+  # labels: [bug, regression, hotfix]
+
+# AI bots already installed on those repos, scored on what they said at the time.
+# Use the exact logins `discover` prints (GitHub may show them with or without "[bot]").
+bots:
+  - id: coderabbit
+    type: comment-pattern
+    match: { authors: [coderabbitai, "coderabbitai[bot]"] }
+    ignoreIf: "(?i)^(walkthrough|summary|<!-- )"
+  # - id: copilot
+  #   type: comment-pattern
+  #   match: { authors: ["<login from discover>"] }
+
+# Reviewers you can run yourself on the original diff of each case PR (never the fix).
+replayers:
+  - id: heuristic-baseline        # rule-based floor every real reviewer should beat
+    type: command-replay
+    command: [python3, examples/replay/heuristic_reviewer.py]
+  # - id: local-llm               # any model; free locally through Ollama
+  #   type: command-replay
+  #   command: [python3, examples/replay/ollama_reviewer.py]
+  #   env: { OLLAMA_MODEL: "qwen2.5-coder:7b" }
+  #   timeout: 10m
+
+replay:
+  maxPrsPerRepo: 25               # replays cost a REST call each plus the reviewer's own time
+
+output: benchmark-results

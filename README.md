@@ -223,6 +223,34 @@ Runs execute one at a time in the background; start them from the **Test on past
 - Models trained on public code may already have seen the later fix, which flatters them on open-source repos.
 - Case PRs need their diff from the code host: replay makes REST calls per PR, so start small.
 
+## Public benchmark: AI reviewers on real past bugs in open-source repos
+
+A command-line tool (module `benchmark`, no database needed) that answers: *across public repos, which AI reviewer
+would have warned about bugs that actually happened?* It uses the same plugins and scoring as the dashboard's replay page.
+
+```bash
+cp config/benchmark.example.yaml config/benchmark.yaml      # list repos, bots and replayers
+./gradlew :benchmark:run --args="discover config/benchmark.yaml"
+./gradlew :benchmark:run --args="run config/benchmark.yaml"
+```
+
+1. **`discover`** samples each repo's PRs from the last 7 days and lists which bots comment there, with their exact logins.
+   Keep repos where an AI reviewer is active and copy the logins into `bots:`.
+2. **`run`**, for each repo:
+   - finds merged bug fixes, traces them with git blame to the earlier PRs and files they changed (the test cases),
+   - fetches just those PRs,
+   - scores each installed bot on what it said at the time, counting only PRs it commented on,
+   - replays the cases through any `replayers` (rule-based baseline, a local model…), giving them the original diff only,
+   - writes `benchmark-results/leaderboard.md`, `cases.csv` and `results.json`.
+
+Everything fetched is cached under `benchmark-results/cache/`, so re-scoring after a config change is free and an interrupted
+run resumes; add `--refresh` to fetch again. The token comes from `SOURCE_TOKEN` in `.env`; public repos need no extra scopes.
+Budget roughly one GraphQL call per fix plus one blame call per changed file, so start with a few repos and
+`maxFixPrsPerRepo: 50`.
+
+The leaderboard carries its own method and caveats: file-level matching, blame noise, and public fixes that models may
+have been trained on. Keep them with any published numbers.
+
 ## Plugging in an AI reviewer
 
 Most AI review tools either post inline review comments or publish check-run annotations.
@@ -352,6 +380,7 @@ Three rules hold everywhere:
 | `plugins/notifier-log` | `log` notifier and `log` gate (for trials and demos) | core |
 | `plugins/notifier-webhook` | `slack-webhook`, `teams-webhook`, generic `webhook` notifiers | core |
 | `app` | Spring Boot: config, registry, pipelines, Postgres store, REST API, serves the UI | core (plugins only at runtime) |
+| `benchmark` | Command-line public benchmark over open-source repos (no database) | core, plugins at runtime |
 | `frontend` | React 18 + Vite + TanStack Query; built into the app's static resources | REST API |
 
 The app depends on plugins only as `runtimeOnly`: it never imports a plugin class. Extra plugin JARs can be dropped into
